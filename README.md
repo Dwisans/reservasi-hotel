@@ -1,66 +1,144 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistem Reservasi & Manajemen Operasional Hotel
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi web untuk pemesanan kamar langsung oleh tamu (*direct booking*) hingga pengelolaan operasional harian oleh resepsionis, housekeeping, dan admin — dalam satu sistem terintegrasi.
 
-## About Laravel
+- **Zero overbooking** — kuota tipe kamar divalidasi dengan transaksi database dan *pessimistic locking*.
+- **Tarif dinamis** — harga otomatis menyesuaikan *weekday*, *weekend*, dan *high season*, serta kode promo.
+- **Operasional tersinkron** — check-out otomatis menandai kamar `dirty`, lalu masuk antrean housekeeping.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Teknologi
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Komponen | Teknologi |
+|----------|-----------|
+| Framework | Laravel 12 (PHP 8.2+) |
+| Templating | Laravel Blade (layout publik & panel staf terpisah) |
+| Database | MySQL / MariaDB (InnoDB) |
+| Build | Vite + npm |
+| Background | Laravel Queue & Scheduler |
+| Integrasi | Payment Gateway (Midtrans/Xendit) & WhatsApp Gateway (Fonnte/Wablas) |
 
-## Learning Laravel
+Arsitektur: **Controller → Service → Model** (monolith). Detail: `PRD.md` §3.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+## Dokumentasi
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Dokumen | Isi |
+|---------|-----|
+| [`docs/00-PANDUAN.md`](docs/00-PANDUAN.md) | Pintu masuk: peta dokumen, peran, aturan global, log keputusan |
+| [`PRD.md`](PRD.md) | Visi produk, aktor, aturan bisnis inti |
+| [`PRD-Frontend.md`](PRD-Frontend.md) | 31 halaman, layout, komponen Blade, state UI |
+| [`PRD-Backend.md`](PRD-Backend.md) | Skema DB, service layer, queue, integrasi |
+| [`docs/KONTRAK-ROUTING.md`](docs/KONTRAK-ROUTING.md) | Daftar route kanonik: URI, nama, controller, middleware, request/response |
+| [`docs/KONTRAK-DATA.md`](docs/KONTRAK-DATA.md) | Tabel, kolom, enum, contoh payload, konvensi variabel Blade |
+| [`docs/TUGAS.md`](docs/TUGAS.md) | Pembagian tugas 6 fase, dependency, Definition of Done |
+| [`docs/ALUR-KERJA.md`](docs/ALUR-KERJA.md) | Alur Git, format commit, aturan PR & migrasi |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Ringkasan panduan kontribusi |
 
-## Laravel Sponsors
+---
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Instalasi
 
-### Premium Partners
+**Prasyarat:** PHP 8.2+, Composer 2, Node.js 18+, MySQL/MariaDB, Git.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+```bash
+git clone https://github.com/Dwisans/reservasi-hotel.git
+cd reservasi-hotel
+git checkout main          # kode stabil
 
-## Contributing
+composer install
+copy .env.example .env     # Windows — Linux/macOS: cp .env.example .env
+php artisan key:generate
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+# buat database baru, lalu sesuaikan DB_DATABASE di .env
+php artisan migrate --seed
+php artisan storage:link
 
-## Code of Conduct
+npm install
+npm run dev                # atau: npm run build
+php artisan serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Buka `http://127.0.0.1:8000`.
 
-## Security Vulnerabilities
+**Akun demo** (dibuat oleh seeder, lihat `database/seeders/`):
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Role | Email | Password |
+|------|-------|----------|
+| Admin | `admin@example.com` | `password` |
+| Resepsionis | `resepsionis@example.com` | `password` |
+| Housekeeping | `housekeeping@example.com` | `password` |
+| Tamu | `tamu@example.com` | `password` |
 
-## License
+> Ganti seluruh akun demo sebelum aplikasi dipakai di lingkungan nyata.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## Struktur Branch
+
+| Branch | Fungsi |
+|--------|--------|
+| `main` | Selalu stabil, siap demo — hanya ketua proyek yang merge |
+| `frontend` | Pekerjaan tampilan (Blade, aset publik & panel) |
+| `backend` | Pekerjaan server (controller, service, migrasi, route) |
+
+Alur kerja lengkap: [`docs/ALUR-KERJA.md`](docs/ALUR-KERJA.md).
+
+---
+
+## Struktur Direktori Penting
+
+```text
+app/
+├── Http/Controllers/     # Public/, Customer/, Staff/, Admin/
+├── Http/Requests/        # FormRequest validasi
+├── Http/Middleware/      # RoleMiddleware
+├── Models/
+├── Services/             # Availability, Pricing, Booking, Payment, Report
+├── Jobs/                 # Queue: voucher, WhatsApp, reminder
+└── Console/Commands/     # auto-expire, reminder H-1, daily summary
+
+resources/views/
+├── landing/              # Layout publik (tamu)
+├── admin/                # Layout panel staf
+├── auth/                 # login, register, reset password
+└── components/           # x-status-badge, x-room-card, x-modal, dll.
+
+docs/                     # Kontrak route, data, tugas, alur kerja
+```
+
+---
+
+## Perintah Berguna
+
+```bash
+php artisan migrate:fresh --seed   # reset database + data demo
+php artisan route:list             # daftar semua route
+php artisan queue:work             # jalankan queue (Backend)
+php artisan schedule:work          # jalankan scheduler (Backend)
+php artisan optimize:clear         # bersihkan cache
+npm run dev                        # aset development
+```
+
+---
+
+## Status Proyek
+
+Dalam pengembangan bertahap 6 fase — lihat [`docs/TUGAS.md`](docs/TUGAS.md).
+
+| Fase | Cakupan |
+|------|---------|
+| 1 | Fondasi: migrasi, auth, role, layout, komponen |
+| 2 | Katalog, pricing, availability |
+| 3 | Booking & pembayaran |
+| 4 | Dasbor tamu |
+| 5 | Operasional & housekeeping |
+| 6 | Admin, notifikasi, laporan |
+
+---
+
+## Lisensi
+
+Proyek akademik/internal. Kerangka Laravel berlisensi [MIT](https://opensource.org/licenses/MIT).
