@@ -22,9 +22,9 @@ Dokumen ini menetapkan **siapa mengerjakan apa**, **urutan pengerjaan**, dan **k
 
 | Peran | Nama | Branch | Fokus | Tidak boleh menyentuh |
 |-------|------|--------|-------|-----------------------|
-| **Ketua Proyek** | (Anda) | `main` | Review PR, merge, uji end-to-end, jaga kontrak, isi `.env.example` | Fitur yang sedang dikerjakan anggota |
-| **Frontend** | Teman 1 | `frontend` | `resources/views/**`, `public/landing/**`, `public/admin/**`, `resources/css`, `resources/js` | `app/**`, `database/**`, `routes/**`, `.env*` |
-| **Backend** | Teman 2 | `backend` | `app/**`, `routes/**`, `database/**`, `config/**`, `.env.example` | `resources/views/**`, `public/landing/**` (kecuali aset panel) |
+| **Ketua Proyek** | Dwiky | `main` | Review PR, merge, uji end-to-end, jaga kontrak, isi `.env.example` | Fitur yang sedang dikerjakan anggota |
+| **Frontend** | Adam | `frontend` | `resources/views/**`, `public/landing/**`, `public/admin/**`, `resources/css`, `resources/js` | `app/**`, `database/**`, `routes/**`, `.env*` |
+| **Backend** | Putra | `backend` | `app/**`, `routes/**`, `database/**`, `config/**`, `.env.example` | `resources/views/**`, `public/landing/**` (kecuali aset panel) |
 
 Pembagian ini mengikuti pemisahan layout pada `PRD-Frontend.md` §2 dan struktur folder pada `PRD-Backend.md` §1.
 
