@@ -59,46 +59,7 @@
                                 Check-out 12.00</small>
                         </div>
                     </div>
-                    <form action="{{ url('/rooms') }}" method="GET" class="row g-3">
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <label for="check_in_date" class="fw-600 mb-2 d-block fs-14">Check-in</label>
-                            <input type="date" id="check_in_date" name="check_in_date" class="form-control"
-                                min="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" required>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <label for="check_out_date" class="fw-600 mb-2 d-block fs-14">Check-out</label>
-                            <input type="date" id="check_out_date" name="check_out_date" class="form-control"
-                                min="{{ now()->addDay()->toDateString() }}"
-                                value="{{ now()->addDay()->toDateString() }}" required>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <label for="rooms" class="fw-600 mb-2 d-block fs-14">Jumlah Kamar</label>
-                            <select id="rooms" name="rooms" class="form-control">
-                                @for ($i = 1; $i <= 5; $i++)
-                                    <option value="{{ $i }}">{{ $i }} Kamar</option>
-                                @endfor
-                            </select>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <label for="adults" class="fw-600 mb-2 d-block fs-14">Dewasa</label>
-                            <select id="adults" name="adults" class="form-control">
-                                @for ($i = 1; $i <= 8; $i++)
-                                    <option value="{{ $i }}">{{ $i }} Orang</option>
-                                @endfor
-                            </select>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <label for="children" class="fw-600 mb-2 d-block fs-14">Anak</label>
-                            <select id="children" name="children" class="form-control">
-                                @for ($i = 0; $i <= 6; $i++)
-                                    <option value="{{ $i }}">{{ $i }} Anak</option>
-                                @endfor
-                            </select>
-                        </div>
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <button type="submit" class="btn-main fx-slide w-100"><span>Cari Kamar</span></button>
-                        </div>
-                    </form>
+                    <x-search-form />
                 </div>
 
                 <div class="spacer-double"></div>
@@ -117,101 +78,23 @@
                         <h2 class="split" data-wow-delay=".2s">Pilih Kamar Sesuai Kebutuhan Anda</h2>
                     </div>
                     <div class="col-lg-4 text-lg-end wow fadeInUp" data-wow-delay=".3s">
-                        <a class="btn-main btn-line fx-slide" href="#cek-ketersediaan"><span>Lihat Semua
+                        <a class="btn-main btn-line fx-slide" href="{{ route('rooms.index') }}"><span>Lihat Semua
                                 Kamar</span></a>
                     </div>
                 </div>
-                <div class="row g-4">
-                    <div class="col-lg-4 col-sm-6 wow fadeInUp" data-wow-delay="0s">
-                        <div class="hover">
-                            <div class="relative overflow-hidden rounded-1">
-                                <a href="#cek-ketersediaan" class="d-block hover">
-                                    <div class="relative overflow-hidden rounded-1">
-                                        <img src="{{ asset('landing/images/services/1.webp') }}"
-                                            class="w-100 hover-scale-1-2" alt="Deluxe Room">
-                                        <div class="gradient-edge-bottom color h-90 op-8"></div>
-                                    </div>
-
-                                    <div class="p-4 relative bg-white rounded-1 mx-4 mt-min-100 z-2">
-                                        <div class="abs top-0 end-0 mt-min-30 me-4 circle bg-color w-60px h-60px">
-                                            <img src="{{ asset('landing/images/misc/up-right-arrow.webp') }}"
-                                                class="w-60px p-20" alt="">
-                                        </div>
-                                        <h4>Deluxe Room</h4>
-                                        <p class="mb-2">Kamar nyaman dengan tempat tidur queen, AC, dan pemandangan
-                                            taman.</p>
-                                        <div class="d-flex align-items-center fs-14 text-muted mb-2">
-                                            <span class="me-3"><i class="icofont-user me-1 id-color"></i>2 Tamu</span>
-                                            <span><i class="icofont-expand me-1 id-color"></i>24 m&sup2;</span>
-                                        </div>
-                                        <div class="fw-bold fs-20 id-color">Rp 650.000 <span
-                                                class="fs-14 text-muted fw-normal">/malam</span></div>
-                                    </div>
-                                </a>
+                {{-- Data dari Public\HomeController@index: 3 tipe kamar termurah yang aktif. --}}
+                @if ($featuredRoomTypes->isEmpty())
+                    <x-empty-state title="Belum ada kamar unggulan"
+                        message="Katalog kamar sedang kami siapkan. Silakan cek kembali nanti." />
+                @else
+                    <div class="row g-4">
+                        @foreach ($featuredRoomTypes as $roomType)
+                            <div class="col-lg-4 col-sm-6 wow fadeInUp">
+                                <x-room-card :room-type="$roomType" :index="$loop->index" />
                             </div>
-                        </div>
+                        @endforeach
                     </div>
-
-                    <div class="col-lg-4 col-sm-6 wow fadeInUp" data-wow-delay="0.2s">
-                        <div class="hover">
-                            <div class="relative overflow-hidden rounded-1">
-                                <a href="#cek-ketersediaan" class="d-block hover">
-                                    <div class="relative overflow-hidden rounded-1">
-                                        <img src="{{ asset('landing/images/services/2.webp') }}"
-                                            class="w-100 hover-scale-1-2" alt="Executive Room">
-                                        <div class="gradient-edge-bottom color h-90 op-8"></div>
-                                    </div>
-
-                                    <div class="p-4 relative bg-white rounded-1 mx-4 mt-min-100 z-2">
-                                        <div class="abs top-0 end-0 mt-min-30 me-4 circle bg-color w-60px h-60px">
-                                            <img src="{{ asset('landing/images/misc/up-right-arrow.webp') }}"
-                                                class="w-60px p-20" alt="">
-                                        </div>
-                                        <h4>Executive Room</h4>
-                                        <p class="mb-2">Ruang lebih luas dengan area kerja, sofa, dan sarapan untuk dua
-                                            orang.</p>
-                                        <div class="d-flex align-items-center fs-14 text-muted mb-2">
-                                            <span class="me-3"><i class="icofont-user me-1 id-color"></i>2 Tamu</span>
-                                            <span><i class="icofont-expand me-1 id-color"></i>32 m&sup2;</span>
-                                        </div>
-                                        <div class="fw-bold fs-20 id-color">Rp 850.000 <span
-                                                class="fs-14 text-muted fw-normal">/malam</span></div>
-                                    </div>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="col-lg-4 col-sm-6 wow fadeInUp" data-wow-delay="0.4s">
-                        <div class="hover">
-                            <div class="relative overflow-hidden rounded-1">
-                                <a href="#cek-ketersediaan" class="d-block hover">
-                                    <div class="relative overflow-hidden rounded-1">
-                                        <img src="{{ asset('landing/images/services/3.webp') }}"
-                                            class="w-100 hover-scale-1-2" alt="Family Suite">
-                                        <div class="gradient-edge-bottom color h-90 op-8"></div>
-                                    </div>
-
-                                    <div class="p-4 relative bg-white rounded-1 mx-4 mt-min-100 z-2">
-                                        <div class="abs top-0 end-0 mt-min-30 me-4 circle bg-color w-60px h-60px">
-                                            <img src="{{ asset('landing/images/misc/up-right-arrow.webp') }}"
-                                                class="w-60px p-20" alt="">
-                                        </div>
-                                        <h4>Family Suite</h4>
-                                        <p class="mb-2">Dua kamar terhubung, ruang keluarga, dan kapasitas hingga empat
-                                            tamu.</p>
-                                        <div class="d-flex align-items-center fs-14 text-muted mb-2">
-                                            <span class="me-3"><i class="icofont-user me-1 id-color"></i>4 Tamu</span>
-                                            <span><i class="icofont-expand me-1 id-color"></i>48 m&sup2;</span>
-                                        </div>
-                                        <div class="fw-bold fs-20 id-color">Rp 1.250.000 <span
-                                                class="fs-14 text-muted fw-normal">/malam</span></div>
-                                    </div>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                @endif
             </div>
         </section>
 
@@ -323,122 +206,58 @@
                         <h2 class="split">Cerita Tamu yang Menginap Bersama Kami</h2>
                         <p>Kepuasan tamu adalah prioritas kami. Berikut sebagian pengalaman mereka selama menginap.</p>
                     </div>
-                    <div class="col-lg-6">
-                        <div class="relative">
-                            <div class="de-custom-nav d-flex flex-end" data-target="#testimonial-carousel">
-                                <div class="d-prev circle"></div>
-                                <div class="d-next circle"></div>
+                    @if ($reviews->isNotEmpty())
+                        <div class="col-lg-6">
+                            <div class="relative">
+                                <div class="de-custom-nav d-flex flex-end" data-target="#testimonial-carousel">
+                                    <div class="d-prev circle"></div>
+                                    <div class="d-next circle"></div>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    @endif
                 </div>
             </div>
             <div class="container">
                 <div class="row g-4 align-items-center">
                     <div class="col-lg-12">
                         <div class="row">
-                            <div id="testimonial-carousel" class="owl-carousel owl-theme owl-2-dots wow fadeInUp">
-                                <div class="item">
-                                    <div class="bg-white relative rounded-1 p-40">
-                                        <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
-                                        <div class="ps-5">
-                                            <p>"Proses pemesanan sangat mudah dan konfirmasinya cepat. Kamar bersih,
-                                                sarapan enak, dan staf resepsionis ramah saat kami tiba lebih awal."</p>
-                                            <div class="de-rating-ext mb-2">
-                                                <span class="d-stars">
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i>
-                                                </span>
-                                                <span class="ms-2 text-white">5.0</span>
+                            {{-- Ulasan asli dari tabel reviews; kosong = tampilkan empty state. --}}
+                            @if ($reviews->isEmpty())
+                                <x-empty-state title="Belum ada ulasan"
+                                    message="Ulasan tamu akan tampil di sini setelah mereka selesai menginap." />
+                            @else
+                                <div id="testimonial-carousel" class="owl-carousel owl-theme owl-2-dots wow fadeInUp">
+                                    @foreach ($reviews as $review)
+                                        <div class="item">
+                                            <div class="bg-white relative rounded-1 p-40">
+                                                <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
+                                                <div class="ps-5">
+                                                    <p>"{{ $review->comment ?: 'Tamu tidak menuliskan ulasan.' }}"</p>
+                                                    <div class="de-rating-ext mb-2">
+                                                        <span class="d-stars">
+                                                            @for ($star = 1; $star <= 5; $star++)
+                                                                <i
+                                                                    class="fa fa-star {{ $star <= $review->rating ? '' : 'op-3' }}"></i>
+                                                            @endfor
+                                                        </span>
+                                                        <span class="ms-2 text-white">{{ number_format($review->rating, 1) }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex mt-4 align-items-center">
+                                                <img class="w-50px circle me-3" alt="{{ $review->user?->name ?? 'Tamu' }}"
+                                                    src="{{ asset('landing/images/testimonial/'.($loop->index % 4 + 1).'.webp') }}">
+                                                <div class="mt-2">
+                                                    <div class="text-dark fw-bold lh-1">
+                                                        {{ $review->user?->name ?? 'Tamu Hotel' }}</div>
+                                                    <small>{{ $review->created_at->locale('id')->translatedFormat('d F Y') }}</small>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                    <div class="d-flex mt-4 align-items-center">
-                                        <img class="w-50px circle me-3" alt=""
-                                            src="{{ asset('landing/images/testimonial/1.webp') }}">
-                                        <div class="mt-2">
-                                            <div class="text-dark fw-bold lh-1">Budi Santoso</div>
-                                            <small>12 Maret 2026</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="item">
-                                    <div class="bg-white relative rounded-1 p-40">
-                                        <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
-                                        <div class="ps-5">
-                                            <p>"Kami memesan untuk liburan keluarga dan mendapat kamar yang luas. Anak-anak
-                                                senang dengan kolam renang, sementara kami menikmati suasana yang tenang."</p>
-                                            <div class="de-rating-ext mb-2">
-                                                <span class="d-stars">
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i>
-                                                </span>
-                                                <span class="ms-2 text-white">5.0</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex mt-4 align-items-center">
-                                        <img class="w-50px circle me-3" alt=""
-                                            src="{{ asset('landing/images/testimonial/2.webp') }}">
-                                        <div class="mt-2">
-                                            <div class="text-dark fw-bold lh-1">Siti Rahma</div>
-                                            <small>28 Februari 2026</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="item">
-                                    <div class="bg-white relative rounded-1 p-40">
-                                        <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
-                                        <div class="ps-5">
-                                            <p>"Lokasi strategis dan kamar sesuai foto. Pembayaran lewat virtual account
-                                                langsung terkonfirmasi, jadi tidak perlu menunggu lama saat check-in."</p>
-                                            <div class="de-rating-ext mb-2">
-                                                <span class="d-stars">
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i>
-                                                </span>
-                                                <span class="ms-2 text-white">5.0</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex mt-4 align-items-center">
-                                        <img class="w-50px circle me-3" alt=""
-                                            src="{{ asset('landing/images/testimonial/3.webp') }}">
-                                        <div class="mt-2">
-                                            <div class="text-dark fw-bold lh-1">Andi Pratama</div>
-                                            <small>20 Januari 2026</small>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="item">
-                                    <div class="bg-white relative rounded-1 p-40">
-                                        <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
-                                        <div class="ps-5">
-                                            <p>"Pelayanan resepsionis 24 jam sangat membantu karena kami tiba malam hari.
-                                                Kamar nyaman dan sarapannya lengkap. Pasti akan menginap lagi."</p>
-                                            <div class="de-rating-ext mb-2">
-                                                <span class="d-stars">
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i><i class="fa fa-star"></i>
-                                                    <i class="fa fa-star"></i>
-                                                </span>
-                                                <span class="ms-2 text-white">5.0</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex mt-4 align-items-center">
-                                        <img class="w-50px circle me-3" alt=""
-                                            src="{{ asset('landing/images/testimonial/4.webp') }}">
-                                        <div class="mt-2">
-                                            <div class="text-dark fw-bold lh-1">Maya Lestari</div>
-                                            <small>8 Desember 2025</small>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div><!-- end carousel -->
+                                    @endforeach
+                                </div><!-- end carousel -->
+                            @endif
                         </div>
                     </div>
                 </div>

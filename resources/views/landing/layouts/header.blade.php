@@ -20,7 +20,7 @@
                             <div class="de-flex-col header-col-mid">
                                 <ul id="mainmenu">
                                     <li class="active"><a class="menu-item" href="{{ route('home') }}">Beranda</a></li>
-                                    <li><a class="menu-item" href="{{ route('home') }}#kamar">Kamar</a></li>
+                                    <li><a class="menu-item" href="{{ route('rooms.index') }}">Kamar</a></li>
                                     <li><a class="menu-item" href="{{ route('home') }}#fasilitas">Fasilitas</a></li>
                                     <li><a class="menu-item" href="{{ route('home') }}#ulasan">Ulasan</a></li>
                                 </ul>
