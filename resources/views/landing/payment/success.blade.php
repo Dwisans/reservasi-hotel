@@ -1,0 +1,77 @@
+@extends('landing.layouts.app')
+
+@section('content')
+    @php
+        $detail = $booking->details->first();
+        $isConfirmed = in_array($booking->status, ['confirmed', 'checked_in', 'checked_out'], true);
+    @endphp
+
+    <main>
+        <section class="relative pt-100 pb-50">
+            <div class="gradient-edge-bottom color op-3"></div>
+
+            <div class="container relative z-2">
+                <div class="row justify-content-center">
+                    <div class="col-lg-8">
+                        <div class="bg-white rounded-1 p-40 shadow-soft text-center">
+                            <i class="icofont-check-circled fs-48 text-success d-block mb-3"></i>
+                            <h1 class="mb-2">{{ $isConfirmed ? 'Pembayaran Berhasil' : 'Pesanan Diterima' }}</h1>
+                            <p class="text-muted mb-4">
+                                Kode booking <strong class="text-dark">{{ $booking->booking_code }}</strong>
+                            </p>
+
+                            <div class="text-start border rounded-1 p-3 fs-14 mb-4">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="text-muted">Tipe kamar</span>
+                                    <span class="fw-600">{{ $detail?->roomType?->name ?? '-' }}</span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="text-muted">Tanggal</span>
+                                    <span class="fw-600">
+                                        {{ $booking->check_in_date->translatedFormat('d M Y') }} –
+                                        {{ $booking->check_out_date->translatedFormat('d M Y') }}
+                                    </span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="text-muted">Tamu</span>
+                                    <span class="fw-600">{{ $booking->adults }} dewasa</span>
+                                </div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="text-muted">Total</span>
+                                    <span class="fw-bold id-color">Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
+                                </div>
+                            </div>
+
+                            <p class="fs-14 text-muted">
+                                @if ($isConfirmed)
+                                    E-Voucher dan invoice akan dikirim ke email
+                                    <strong>{{ $booking->customer_email }}</strong> serta WhatsApp
+                                    <strong>{{ $booking->customer_phone }}</strong>.
+                                @else
+                                    Kami akan mengirim notifikasi setelah pembayaran diverifikasi staf.
+                                @endif
+                            </p>
+
+                            <div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
+                                @if (Route::has('my.bookings.voucher'))
+                                    <a href="{{ route('my.bookings.voucher', $booking->booking_code) }}"
+                                        class="btn-main fx-slide"><span>Unduh E-Voucher</span></a>
+                                @endif
+
+                                @if (Route::has('my.bookings.show'))
+                                    <a href="{{ route('my.bookings.show', $booking->booking_code) }}"
+                                        class="btn-main btn-line fx-slide"><span>Lihat Reservasi</span></a>
+                                @else
+                                    <a href="{{ route('payment.show', $booking->booking_code) }}"
+                                        class="btn-main btn-line fx-slide"><span>Lihat Status Pembayaran</span></a>
+                                @endif
+
+                                <a href="{{ route('home') }}" class="btn-main btn-line fx-slide"><span>Beranda</span></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+@endsection

@@ -6,6 +6,8 @@
     <meta content="Optilux - Eye Clinic Optometrist and Optical Store HTML Template" name="description">
     <meta content="" name="keywords">
     <meta content="" name="author">
+    <!-- Token CSRF untuk fetch JSON (validasi voucher). -->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <!-- CSS Files
     ================================================== -->
     <link href="{{ asset('landing/css/bootstrap.min.css') }}" rel="stylesheet" type="text/css" id="bootstrap">

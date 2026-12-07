@@ -144,7 +144,7 @@
 
                             <div class="mt-3">
                                 @if (Route::has('booking.checkout'))
-                                    <a href="{{ route('booking.checkout', $query) }}"
+                                    <a href="{{ route('booking.checkout', ['room_type_id' => $roomType->id] + $query) }}"
                                         class="btn-main fx-slide w-100"><span>Pesan Sekarang</span></a>
                                 @else
                                     <div class="alert alert-light border fs-13 mb-0">
