@@ -22,9 +22,9 @@
                                 <div class="widget">
                                     <h5>Tipe Kamar</h5>
                                     <ul>
-                                        <li><a href="{{ route('home') }}#kamar">Deluxe Room</a></li>
-                                        <li><a href="{{ route('home') }}#kamar">Executive Room</a></li>
-                                        <li><a href="{{ route('home') }}#kamar">Family Suite</a></li>
+                                        <li><a href="{{ route('rooms.index') }}">Deluxe Room</a></li>
+                                        <li><a href="{{ route('rooms.index') }}">Executive Room</a></li>
+                                        <li><a href="{{ route('rooms.index') }}">Family Suite</a></li>
                                         <li><a href="{{ route('home') }}#fasilitas">Fasilitas Hotel</a></li>
                                         <li><a href="{{ route('home') }}#cek-ketersediaan">Cek Ketersediaan</a></li>
                                     </ul>
@@ -35,7 +35,7 @@
                                     <h5>Informasi</h5>
                                     <ul>
                                         <li><a href="{{ route('home') }}">Beranda</a></li>
-                                        <li><a href="{{ route('home') }}#kamar">Katalog Kamar</a></li>
+                                        <li><a href="{{ route('rooms.index') }}">Katalog Kamar</a></li>
                                         <li><a href="{{ route('home') }}#ulasan">Ulasan Tamu</a></li>
                                         <li><a href="{{ url('/my/bookings') }}">Reservasi Saya</a></li>
                                         <li><a href="{{ url('/login') }}">Masuk</a></li>

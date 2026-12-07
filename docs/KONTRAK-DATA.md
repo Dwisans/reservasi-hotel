@@ -1,7 +1,7 @@
 # Kontrak Data — Reservasi Hotel
 
 > **Sumber kebenaran:** `PRD.md`, `PRD-Frontend.md`, `PRD-Backend.md`
-> **Versi:** 1.0 · **Berlaku untuk branch:** `main`, `frontend`, `backend`
+> **Versi:** 1.1 · **Berlaku untuk branch:** `main`, `frontend`, `backend`, `staging`
 > **Aturan:** jika dokumen ini berbeda dengan PRD, PRD yang menang. Bagian tanpa rujukan PRD ditandai `[BARU]` beserta alasannya.
 
 Dokumen ini adalah **satu-satunya acuan** nama tabel, nama kolom, dan nilai enum. Frontend memakai nama kolom ini untuk `name="..."` pada form; Backend memakainya untuk migrasi, model, dan `$fillable`.
@@ -266,9 +266,11 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | | `$reviews` | Collection\<Review\> | Ulasan published |
 | `landing.rooms.index` | `$roomTypes` | Collection\<RoomType\> | Hasil filter |
 | | `$filters` | array | `check_in_date`, `check_out_date`, `rooms`, `adults`, `children`, `price_min`, `price_max`, `amenities`, `sort` |
+| | `$amenities` | Collection\<Amenity\> | `[BARU]` pilihan checkbox panel filter; `PRD-Frontend.md` §4.2 menuntut filter fasilitas tetapi kontrak awal belum menyebut sumber datanya |
 | | `$nearestAvailable` | Collection nullable | Saran tanggal terdekat saat hasil kosong |
 | `landing.rooms.show` | `$roomType` | RoomType | |
 | | `$rateBreakdown` | array | Hasil `PricingService@getDailyRateBreakdown` |
+| | `$availableUnits` | int nullable | `[BARU]` sisa kuota untuk panel pemesanan (`PRD-Frontend.md` §4.3); `null` bila tanggal belum dipilih |
 | `landing.booking.checkout` | `$booking` | Booking (belum tersimpan) | Objek draft dari session |
 | | `$addons` | Collection\<Addon\> | Add-on aktif |
 | | `$priceBreakdown` | `PriceBreakdown` | Hasil `PricingService@calculateBookingTotal` |

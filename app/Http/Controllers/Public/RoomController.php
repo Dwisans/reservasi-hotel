@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
+use App\Models\Amenity;
 use App\Models\RoomType;
 use App\Services\AvailabilityService;
 use App\Services\PricingService;
@@ -83,6 +84,8 @@ class RoomController extends Controller
         return view('landing.rooms.index', [
             'roomTypes' => $roomTypes,
             'filters' => $filters,
+            // Daftar fasilitas untuk checkbox panel filter (integrasi Fase 2).
+            'amenities' => Amenity::orderBy('name')->get(),
             // shortcut: saran tanggal terdekat belum dihitung, upgrade saat state empty dikerjakan Frontend.
             'nearestAvailable' => collect(),
         ]);
@@ -91,7 +94,7 @@ class RoomController extends Controller
     /**
      * GET /rooms/{roomType:slug} — detail tipe kamar + rincian tarif.
      */
-    public function show(Request $request, RoomType $roomType, PricingService $pricing)
+    public function show(Request $request, RoomType $roomType, PricingService $pricing, AvailabilityService $availability)
     {
         abort_unless($roomType->is_active, 404);
 
@@ -103,13 +106,25 @@ class RoomController extends Controller
         ]);
 
         // $rateBreakdown kosong = sidebar booking belum memilih tanggal.
-        $rateBreakdown = isset($filters['check_in_date'], $filters['check_out_date'])
+        $hasDates = isset($filters['check_in_date'], $filters['check_out_date']);
+
+        $rateBreakdown = $hasDates
             ? $pricing->getDailyRateBreakdown($roomType, $filters['check_in_date'], $filters['check_out_date'])
             : [];
+
+        // Sisa kuota ditampilkan di panel pemesanan (PRD-Frontend §4.3).
+        $availableUnits = $hasDates
+            ? $availability->checkAvailability(
+                $roomType->id,
+                $filters['check_in_date'],
+                $filters['check_out_date']
+            )
+            : null;
 
         return view('landing.rooms.show', [
             'roomType' => $roomType,
             'rateBreakdown' => $rateBreakdown,
+            'availableUnits' => $availableUnits,
             'filters' => $filters,
         ]);
     }
