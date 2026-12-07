@@ -274,6 +274,8 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | `landing.booking.checkout` | `$booking` | Booking (belum tersimpan) | Objek draft dari session |
 | | `$addons` | Collection\<Addon\> | Add-on aktif |
 | | `$priceBreakdown` | `PriceBreakdown` | Hasil `PricingService@calculateBookingTotal` |
+| | `$roomType` | RoomType | `[BARU]` ringkasan langkah 1 checkout (`PRD-Frontend.md` §4.4); kontrak awal hanya menyebut `$booking` |
+| | `$filters` | array | `[BARU]` tanggal & jumlah tamu dari session, dipakai ulang form checkout |
 | `landing.payment.show` | `$booking` | Booking | |
 | | `$payment` | Payment nullable | |
 | | `$expiresAt` | Carbon | Untuk countdown 2 jam |
