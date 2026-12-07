@@ -15,4 +15,10 @@ return [
 
     // Reschedule paling lambat H-3 (PRD.md §2.3.5).
     'reschedule_min_hours' => (int) env('RESCHEDULE_MIN_HOURS', 72),
+
+    // Payment gateway (PRD-Backend §6.1, §6.3). Kosong = gateway dinonaktifkan.
+    'gateway' => env('PAYMENT_GATEWAY', 'midtrans'),
+    'midtrans_server_key' => env('MIDTRANS_SERVER_KEY'),
+    'midtrans_client_key' => env('MIDTRANS_CLIENT_KEY'),
+    'midtrans_is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
 ];
