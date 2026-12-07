@@ -1,7 +1,7 @@
 # Kontrak Data — Reservasi Hotel
 
 > **Sumber kebenaran:** `PRD.md`, `PRD-Frontend.md`, `PRD-Backend.md`
-> **Versi:** 1.1 · **Berlaku untuk branch:** `main`, `frontend`, `backend`, `staging`
+> **Versi:** 1.2 · **Berlaku untuk branch:** `main`, `frontend`, `backend`, `staging`
 > **Aturan:** jika dokumen ini berbeda dengan PRD, PRD yang menang. Bagian tanpa rujukan PRD ditandai `[BARU]` beserta alasannya.
 
 Dokumen ini adalah **satu-satunya acuan** nama tabel, nama kolom, dan nilai enum. Frontend memakai nama kolom ini untuk `name="..."` pada form; Backend memakainya untuk migrasi, model, dan `$fillable`.
@@ -280,7 +280,18 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | | `$payment` | Payment nullable | |
 | | `$expiresAt` | Carbon | Untuk countdown 2 jam |
 | `landing.customer.bookings` | `$bookings` | LengthAwarePaginator\<Booking\> | |
-| `landing.customer.booking-detail` | `$booking` | Booking | Dengan relasi `details`, `payments`, `statusLogs` |
+| | `$status` | string nullable | `[BARU]` filter status aktif dari query, dipakai untuk menandai tab |
+| `landing.customer.booking-detail` | `$booking` | Booking | Dengan relasi `details`, `payments`, `statusLogs`, `review`, `reschedules`, `cancellation` |
+| | `$canReschedule` | bool | `[BARU]` status `confirmed`, belum pernah reschedule, masih ≥ H-3 |
+| | `$canCancel` | bool | `[BARU]` status masih dapat dibatalkan (`pending_payment`/`waiting_verification`/`confirmed`) |
+| | `$canReview` | bool | `[BARU]` sudah `checked_out` dan belum punya ulasan |
+| | `$rescheduleDeadline` | Carbon | `[BARU]` batas H-3 (`check_in - RESCHEDULE_MIN_HOURS`) |
+| `landing.customer.reschedule` | `$booking` | Booking | `[BARU]` halaman reschedule (`PRD-Frontend.md` §4.7) |
+| | `$roomType` | RoomType | `[BARU]` tipe kamar dari detail booking |
+| | `$rooms` | int | `[BARU]` jumlah kamar yang dipesan |
+| | `$rescheduleDeadline` | Carbon | `[BARU]` batas H-3 |
+| | `$availableUnits` | int nullable | `[BARU]` sisa kuota tanggal baru; `null` bila tanggal belum dipilih |
+| | `$newCheckIn`, `$newCheckOut` | string nullable | `[BARU]` tanggal baru dari query untuk mengisi form |
 | `landing.customer.profile` | `$user` | User | |
 | `admin.dashboard` | `$stats` | array | `revenue_today`, `occupancy_today`, `checkin_today`, `checkout_today`, `dirty_rooms`, `pending_verifications` |
 | | `$revenueTrend` | Collection | 7/30 hari |

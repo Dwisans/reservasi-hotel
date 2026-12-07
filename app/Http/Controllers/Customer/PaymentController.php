@@ -7,7 +7,6 @@ use App\Http\Requests\ManualPaymentRequest;
 use App\Models\Booking;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use InvalidArgumentException;

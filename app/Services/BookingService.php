@@ -8,10 +8,13 @@ use App\Models\Booking;
 use App\Models\BookingAddon;
 use App\Models\BookingDetail;
 use App\Models\BookingStatusLog;
+use App\Models\Cancellation;
+use App\Models\Reschedule;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\Voucher;
 use App\Models\VoucherUsage;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -112,6 +115,153 @@ class BookingService
             });
 
         return $expired;
+    }
+
+    /**
+     * Reschedule booking (maks 1x, paling lambat H-3). Menghitung ulang tarif
+     * tanggal baru; `price_difference` boleh negatif bila tanggal baru lebih murah.
+     */
+    public function processReschedule(
+        Booking $booking,
+        CarbonInterface|string $newIn,
+        CarbonInterface|string $newOut,
+        ?int $requestedBy = null
+    ): Booking {
+        return DB::transaction(function () use ($booking, $newIn, $newOut, $requestedBy) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            // 1. Hanya booking terkonfirmasi yang boleh dijadwalkan ulang.
+            if ($booking->status !== Booking::STATUS_CONFIRMED) {
+                throw new InvalidArgumentException('Reschedule hanya dapat dilakukan untuk booking yang sudah terkonfirmasi.');
+            }
+
+            // 2. Maksimal satu kali (PRD.md §2.3.5).
+            if ((int) $booking->reschedule_count >= 1) {
+                throw new InvalidArgumentException('Reschedule hanya dapat dilakukan 1 kali.');
+            }
+
+            // 3. Paling lambat H-3 sebelum check-in.
+            $minHours = (int) config('booking.reschedule_min_hours', 72);
+            $deadline = $booking->check_in_date->copy()->startOfDay()->subHours($minHours);
+
+            if (now()->gt($deadline)) {
+                throw new InvalidArgumentException('Reschedule paling lambat H-3 sebelum tanggal check-in.');
+            }
+
+            if (! $this->availability->isDateRangeValid($newIn, $newOut)) {
+                throw new InvalidArgumentException('Tanggal menginap baru tidak valid.');
+            }
+
+            $detail = $booking->details()->with('roomType')->firstOrFail();
+            $roomType = $detail->roomType;
+            $rooms = max(1, (int) $detail->quantity);
+
+            // 4. Kuota tanggal baru; booking ini dikecualikan agar tidak menghitung dirinya sendiri.
+            $this->availability->lockAndValidateQuota($roomType->id, $newIn, $newOut, $rooms, $booking->id);
+
+            $oldIn = $booking->check_in_date->toDateString();
+            $oldOut = $booking->check_out_date->toDateString();
+            $oldTotal = (float) $booking->total_amount;
+
+            // 5. Tarif baru mengikuti PricingService (bukan hitungan sendiri).
+            $nights = $this->pricing->getDailyRateBreakdown($roomType, $newIn, $newOut);
+            $newSubtotal = round(array_sum(array_column($nights, 'price')) * $rooms, 2);
+            $rate = (float) config('booking.tax_rate') + (float) config('booking.service_charge_rate');
+            $newTax = round(($newSubtotal + (float) $booking->addon_total - (float) $booking->discount_amount) * $rate / 100, 2);
+            $newTotal = round($newSubtotal + (float) $booking->addon_total - (float) $booking->discount_amount + $newTax, 2);
+            $newDp = $booking->payment_scheme === Booking::SCHEME_DP ? round($newTotal / 2, 2) : $newTotal;
+
+            Reschedule::create([
+                'booking_id' => $booking->id,
+                'old_check_in' => $oldIn,
+                'old_check_out' => $oldOut,
+                'new_check_in' => $newIn,
+                'new_check_out' => $newOut,
+                'price_difference' => round($newTotal - $oldTotal, 2),
+                'requested_by' => $requestedBy ?? (int) auth()->id(),
+            ]);
+
+            $oldStatus = $booking->status;
+
+            $booking->update([
+                'check_in_date' => $newIn,
+                'check_out_date' => $newOut,
+                'total_nights' => count($nights),
+                'subtotal' => $newSubtotal,
+                'tax_amount' => $newTax,
+                'total_amount' => $newTotal,
+                'dp_amount' => $newDp,
+                'remaining_amount' => round($newTotal - $newDp, 2),
+                'reschedule_count' => (int) $booking->reschedule_count + 1,
+            ]);
+
+            // Rincian tarif per malam ikut diganti agar invoice tidak menampilkan tanggal lama.
+            $detail->update(['price_per_night' => $nights]);
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CONFIRMED,
+                $requestedBy,
+                sprintf('Reschedule dari %s–%s ke %s–%s.', $oldIn, $oldOut, $newIn, $newOut)
+            );
+
+            return $booking->fresh(['details', 'reschedules']);
+        });
+    }
+
+    /**
+     * Pembatalan oleh tamu. Kuota & voucher langsung dilepas; refund
+     * diproses manual admin bila memenuhi syarat H-3 (PRD.md §2.3.5).
+     */
+    public function processCancellation(Booking $booking, string $reason, ?int $requestedBy = null): Booking
+    {
+        return DB::transaction(function () use ($booking, $reason, $requestedBy) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            $cancellable = [
+                Booking::STATUS_PENDING_PAYMENT,
+                Booking::STATUS_WAITING_VERIFICATION,
+                Booking::STATUS_CONFIRMED,
+            ];
+
+            if (! in_array($booking->status, $cancellable, true)) {
+                throw new InvalidArgumentException('Booking pada status ini tidak dapat dibatalkan.');
+            }
+
+            // Refund hanya relevan jika sudah ada pembayaran dan masih >= H-3.
+            $minHours = (int) config('booking.reschedule_min_hours', 72);
+            $deadline = $booking->check_in_date->copy()->startOfDay()->subHours($minHours);
+            $eligible = now()->lte($deadline)
+                && $booking->payment_status !== Booking::PAYMENT_UNPAID;
+
+            Cancellation::create([
+                'booking_id' => $booking->id,
+                'reason' => $reason,
+                'refund_eligible' => $eligible,
+                // null = tidak berhak/tidak perlu refund; admin mengubah ke done/rejected.
+                'refund_status' => $eligible ? 'pending' : null,
+            ]);
+
+            $oldStatus = $booking->status;
+
+            $this->releaseVoucher($booking);
+
+            $booking->update([
+                'status' => Booking::STATUS_CANCELLED,
+                'expires_at' => null,
+            ]);
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CANCELLED,
+                $requestedBy,
+                'Pembatalan oleh tamu: '.$reason
+            );
+
+            return $booking->fresh(['cancellation']);
+        });
     }
 
     /**

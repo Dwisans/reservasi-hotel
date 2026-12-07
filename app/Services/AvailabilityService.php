@@ -32,12 +32,19 @@ class AvailabilityService
 
     /**
      * Sisa kuota tipe kamar = jumlah unit fisik − unit yang sedang dibooking.
+     *
+     * `$excludeBookingId` dipakai saat reschedule: booking yang sedang diubah
+     * tidak boleh dihitung sebagai pemakai kuota di tanggal barunya sendiri.
      */
-    public function checkAvailability(int $roomTypeId, CarbonInterface|string $checkIn, CarbonInterface|string $checkOut): int
-    {
+    public function checkAvailability(
+        int $roomTypeId,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
+    ): int {
         $totalRooms = Room::where('room_type_id', $roomTypeId)->count();
 
-        return max(0, $totalRooms - $this->bookedUnits($roomTypeId, $checkIn, $checkOut));
+        return max(0, $totalRooms - $this->bookedUnits($roomTypeId, $checkIn, $checkOut, $excludeBookingId));
     }
 
     /**
@@ -69,13 +76,14 @@ class AvailabilityService
         int $roomTypeId,
         CarbonInterface|string $checkIn,
         CarbonInterface|string $checkOut,
-        int $rooms = 1
+        int $rooms = 1,
+        ?int $excludeBookingId = null
     ): void {
         // lockForUpdate efektif di MySQL/InnoDB (PRD.md §2.4).
         RoomType::whereKey($roomTypeId)->lockForUpdate()->firstOrFail();
 
-        if ($this->checkAvailability($roomTypeId, $checkIn, $checkOut) < $rooms) {
-            throw new RoomUnavailableException();
+        if ($this->checkAvailability($roomTypeId, $checkIn, $checkOut, $excludeBookingId) < $rooms) {
+            throw new RoomUnavailableException;
         }
     }
 
@@ -91,9 +99,13 @@ class AvailabilityService
     }
 
     /** Total unit yang sudah dibooking pada rentang tanggal. */
-    private function bookedUnits(int $roomTypeId, CarbonInterface|string $checkIn, CarbonInterface|string $checkOut): int
-    {
-        return (int) $this->activeDetails($roomTypeId, $checkIn, $checkOut)
+    private function bookedUnits(
+        int $roomTypeId,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
+    ): int {
+        return (int) $this->activeDetails($roomTypeId, $checkIn, $checkOut, $excludeBookingId)
             ->sum('booking_details.quantity');
     }
 
@@ -111,8 +123,12 @@ class AvailabilityService
     /**
      * Query dasar: rincian booking aktif untuk tipe kamar yang tanggalnya beririsan.
      */
-    private function activeDetails(int $roomTypeId, CarbonInterface|string $checkIn, CarbonInterface|string $checkOut)
-    {
+    private function activeDetails(
+        int $roomTypeId,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
+    ) {
         $start = Carbon::parse($checkIn)->toDateString();
         $end = Carbon::parse($checkOut)->toDateString();
 
@@ -123,6 +139,7 @@ class AvailabilityService
             // whereDate = portabel: kolom `date` di MySQL tersimpan tanpa jam,
             // sedangkan cast Eloquent di driver lain bisa menyertakan 00:00:00.
             ->whereDate('bookings.check_in_date', '<', $end)
-            ->whereDate('bookings.check_out_date', '>', $start);
+            ->whereDate('bookings.check_out_date', '>', $start)
+            ->when($excludeBookingId !== null, fn ($query) => $query->where('bookings.id', '!=', $excludeBookingId));
     }
 }
