@@ -1,12 +1,11 @@
-<footer class="section-dark">
+<footer class="section-dark" id="kontak">
             <div class="container">
                 <div class="row gx-5">
                     <div class="col-lg-4 col-sm-6">
-                        <img src="{{ asset('landing/images/logo-white.webp') }}" class="logo-footer" alt="">
+                        <img src="{{ asset('landing/images/logo-white.webp') }}" class="logo-footer" alt="Hotel Nusantara">
                         <div class="spacer-20"></div>
-                        <p>Kami menghadirkan kamar yang nyaman, layanan resepsionis 24 jam, dan fasilitas lengkap untuk
-                            perjalanan bisnis maupun liburan keluarga. Pesan langsung melalui website resmi untuk
-                            mendapatkan harga terbaik.</p>
+                        <p>Hotel Nusantara menghadirkan kamar nyaman dengan tarif transparan, proses pemesanan online
+                            yang cepat, dan pelayanan resepsionis 24 jam untuk perjalanan bisnis maupun liburan Anda.</p>
 
                         <div class="social-icons mb-sm-30">
                             <a href="#"><i class="fa-brands fa-facebook-f"></i></a>
@@ -20,13 +19,17 @@
                         <div class="row">
                             <div class="col-md-7">
                                 <div class="widget">
-                                    <h5>Tipe Kamar</h5>
+                                    <h5>Navigasi</h5>
                                     <ul>
-                                        <li><a href="{{ route('rooms.index') }}">Deluxe Room</a></li>
-                                        <li><a href="{{ route('rooms.index') }}">Executive Room</a></li>
-                                        <li><a href="{{ route('rooms.index') }}">Family Suite</a></li>
-                                        <li><a href="{{ route('home') }}#fasilitas">Fasilitas Hotel</a></li>
-                                        <li><a href="{{ route('home') }}#cek-ketersediaan">Cek Ketersediaan</a></li>
+                                        <li><a href="{{ route('home') }}">Beranda</a></li>
+                                        <li><a href="{{ route('rooms.index') }}">Katalog Kamar</a></li>
+                                        @auth
+                                            <li><a href="{{ route('my.bookings.index') }}">Reservasi Saya</a></li>
+                                            <li><a href="{{ route('my.profile.edit') }}">Profil</a></li>
+                                        @else
+                                            <li><a href="{{ route('login') }}">Masuk</a></li>
+                                            <li><a href="{{ route('register') }}">Daftar</a></li>
+                                        @endauth
                                     </ul>
                                 </div>
                             </div>
@@ -34,11 +37,10 @@
                                 <div class="widget">
                                     <h5>Informasi</h5>
                                     <ul>
-                                        <li><a href="{{ route('home') }}">Beranda</a></li>
-                                        <li><a href="{{ route('rooms.index') }}">Katalog Kamar</a></li>
-                                        <li><a href="{{ route('home') }}#ulasan">Ulasan Tamu</a></li>
-                                        <li><a href="{{ url('/my/bookings') }}">Reservasi Saya</a></li>
-                                        <li><a href="{{ url('/login') }}">Masuk</a></li>
+                                        <li>Check-in 14.00 WIB</li>
+                                        <li>Check-out 12.00 WIB</li>
+                                        <li>Reschedule maks. 1× (H-3)</li>
+                                        <li>Refund diproses manual</li>
                                     </ul>
                                 </div>
                             </div>
@@ -47,24 +49,18 @@
                     <div class="col-lg-4 col-sm-6 order-lg-2 order-sm-1">
                         <div class="widget">
                             <h5>Hubungi Kami</h5>
-                            <div class="fw-bold text-white"><i class="icofont-location-pin me-2 id-color"></i>Alamat Hotel</div>
-                            Jl. Contoh No. 123, Kota Anda
+                            <div class="fw-bold text-white"><i class="icofont-location-pin me-2 id-color"></i>Lokasi Hotel</div>
+                            Jl. Contoh No. 1, Jakarta
 
                             <div class="spacer-20"></div>
 
                             <div class="fw-bold text-white"><i class="icofont-phone me-2 id-color"></i>Telepon</div>
-                            +62 812 3456 7890
+                            (021) 123-4567
 
                             <div class="spacer-20"></div>
 
                             <div class="fw-bold text-white"><i class="icofont-envelope me-2 id-color"></i>Email</div>
-                            info@hotelanda.com
-
-                            <div class="spacer-20"></div>
-
-                            <div class="fw-bold text-white"><i class="icofont-clock-time me-2 id-color"></i>Waktu Operasional</div>
-                            Check-in 14.00 · Check-out 12.00<br>
-                            Resepsionis 24 jam
+                            reservasi@hotelnusantara.test
                         </div>
                     </div>
                 </div>
@@ -75,7 +71,7 @@
                         <div class="col-md-12">
                             <div class="de-flex">
                                 <div class="de-flex-col">
-                                    Copyright 2026 - Hotel Anda. All rights reserved.
+                                    &copy; {{ date('Y') }} Hotel Nusantara
                                 </div>
                                 <ul class="menu-simple">
                                     <li><a href="#">Syarat &amp; Ketentuan</a></li>
