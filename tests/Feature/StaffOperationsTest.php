@@ -225,4 +225,35 @@ class StaffOperationsTest extends TestCase
         $this->actingAs($guest)->get(route('staff.tape-chart'))->assertForbidden();
         $this->actingAs($guest)->get(route('admin.dashboard'))->assertForbidden();
     }
+
+    public function test_bukti_pembayaran_hanya_untuk_staf(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+
+        $booking = $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->addDays(2)->toDateString(),
+            'check_out_date' => now()->addDays(3)->toDateString(),
+            'rooms' => 1,
+            'customer_name' => 'Tamu Bukti',
+            'customer_email' => 'bukti@uji.test',
+            'customer_phone' => '081200000002',
+            'payment_scheme' => Booking::SCHEME_FULL,
+        ]);
+
+        $payment = $booking->payments()->create([
+            'payment_type' => Payment::TYPE_MANUAL,
+            'payment_method' => Payment::METHOD_TRANSFER,
+            'amount' => $booking->total_amount,
+            'proof_file' => 'payment-proofs/bukti.jpg',
+            'status' => Payment::STATUS_PENDING,
+        ]);
+
+        \Illuminate\Support\Facades\Storage::disk('local')->put('payment-proofs/bukti.jpg', 'isi');
+
+        $guest = User::factory()->create(['role' => User::ROLE_GUEST]);
+
+        $this->actingAs($guest)->get(route('staff.payments.proof', $payment))->assertForbidden();
+        $this->actingAs($this->receptionist)->get(route('staff.payments.proof', $payment))->assertOk();
+    }
 }

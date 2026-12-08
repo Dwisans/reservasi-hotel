@@ -81,6 +81,7 @@ Route::middleware(['auth', 'role:admin|receptionist'])->prefix('receptionist')->
     Route::post('/front-desk/{code}/check-in', [FrontDeskController::class, 'checkIn'])->name('staff.front-desk.check-in');
     Route::post('/front-desk/{code}/check-out', [FrontDeskController::class, 'checkOut'])->name('staff.front-desk.check-out');
     Route::get('/payments', [PaymentVerificationController::class, 'index'])->name('staff.payments.index');
+    Route::get('/payments/{payment}/proof', [PaymentVerificationController::class, 'proof'])->name('staff.payments.proof');
     Route::post('/payments/{payment}/verify', [PaymentVerificationController::class, 'verify'])->name('staff.payments.verify');
 });
 

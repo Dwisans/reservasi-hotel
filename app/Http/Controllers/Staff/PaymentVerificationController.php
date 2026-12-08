@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use InvalidArgumentException;
 
@@ -34,6 +35,18 @@ class PaymentVerificationController extends Controller
             'payments' => $payments,
             'status' => $status,
         ]);
+    }
+
+    /**
+     * Sajikan bukti transfer dari disk privat (bukan `public`), hanya untuk staf.
+     */
+    public function proof(Payment $payment)
+    {
+        if (blank($payment->proof_file) || ! Storage::disk('local')->exists($payment->proof_file)) {
+            abort(404, 'Bukti pembayaran tidak ditemukan.');
+        }
+
+        return Storage::disk('local')->response($payment->proof_file);
     }
 
     public function verify(PaymentVerificationRequest $request, Payment $payment): RedirectResponse
