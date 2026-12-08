@@ -1,39 +1,36 @@
 <!DOCTYPE html>
-<!-- 
-Jampack
-Author: Hencework
-Contact: contact@hencework.com
--->
-<html lang="en">
-@extends('admin.layouts.head')
+<html lang="id">
+@include('admin.layouts.head')
 <body>
-   	<!-- Wrapper -->
-	<div class="hk-wrapper" data-layout="vertical" data-layout-style="default" data-menu="light" data-footer="simple">
-		<!-- Top Navbar -->
-		@include('admin.layouts.topbar')
-		<!-- /Top Navbar -->
-
-        <!-- Vertical Nav -->
+    <div class="hk-wrapper" data-layout="vertical" data-layout-style="default" data-menu="light" data-footer="simple">
+        @include('admin.layouts.topbar')
         @include('admin.layouts.sidebar')
-        <!-- /Vertical Nav -->
 
-		<!-- Chat Popup -->
-		@include('admin.layouts.chat')
-		<!-- /Chat Popup -->
+        <div class="hk-pg-wrapper">
+            @if (session('success'))
+                <div class="container-xxl pt-4">
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        {{ session('success') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                    </div>
+                </div>
+            @endif
+            @if (session('error'))
+                <div class="container-xxl pt-4">
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        {{ session('error') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                    </div>
+                </div>
+            @endif
 
-		<!-- Main Content -->
-		<div class="hk-pg-wrapper">
-			@yield('content')
-			
-			<!-- Page Footer -->
-			@extends('admin.layouts.footer')
-            <!-- / Page Footer -->
+            @yield('content')
 
-		</div>
-		<!-- /Main Content -->
-	</div>
-    <!-- /Wrapper -->
+            @include('admin.layouts.footer')
+        </div>
+    </div>
 
-	@extends('admin.layouts.scripts')
+    @include('admin.layouts.scripts')
+    @stack('scripts')
 </body>
 </html>
