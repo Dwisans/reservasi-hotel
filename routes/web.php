@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Customer\BookingController;
 use App\Http\Controllers\Customer\CustomerBookingController;
 use App\Http\Controllers\Customer\PaymentController;
@@ -9,6 +8,12 @@ use App\Http\Controllers\Customer\ReviewController;
 use App\Http\Controllers\Public\AuthController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\RoomController;
+use App\Http\Controllers\Staff\AdminController;
+use App\Http\Controllers\Staff\FrontDeskController;
+use App\Http\Controllers\Staff\HousekeepingController;
+use App\Http\Controllers\Staff\PaymentVerificationController;
+use App\Http\Controllers\Staff\TapeChartController;
+use App\Http\Controllers\Staff\WalkInController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,8 +45,7 @@ Route::post('/logout', [AuthController::class, 'logout'])
     ->name('logout');
 
 // Grup tamu: semua route wajib login (KONTRAK-ROUTING §4).
-Route::middleware('auth')->group(function () {
-    Route::get('/booking/checkout', [BookingController::class, 'checkout'])->name('booking.checkout');
+Route::middleware('auth')->group(function () {    Route::get('/booking/checkout', [BookingController::class, 'checkout'])->name('booking.checkout');
     Route::post('/booking', [BookingController::class, 'store'])->name('booking.store');
 
     Route::get('/booking/{code}/payment', [PaymentController::class, 'show'])->name('payment.show');
@@ -64,4 +68,23 @@ Route::middleware('auth')->group(function () {
     Route::put('/my/profile/password', [ProfileController::class, 'updatePassword'])->name('my.profile.password');
 });
 
-Route::get('/dashboard', [AdminController::class, 'index'])->name('admin.dashboard');
+// Panel staf (KONTRAK-ROUTING §5). Semua wajib login + role.
+Route::middleware(['auth', 'role:admin|receptionist|housekeeping'])->group(function () {
+    Route::get('/dashboard', [AdminController::class, 'index'])->name('admin.dashboard');
+});
+
+Route::middleware(['auth', 'role:admin|receptionist'])->prefix('receptionist')->group(function () {
+    Route::get('/tape-chart', [TapeChartController::class, 'index'])->name('staff.tape-chart');
+    Route::get('/walk-in', [WalkInController::class, 'create'])->name('staff.walk-in.create');
+    Route::post('/walk-in', [WalkInController::class, 'store'])->name('staff.walk-in.store');
+    Route::get('/front-desk', [FrontDeskController::class, 'index'])->name('staff.front-desk.index');
+    Route::post('/front-desk/{code}/check-in', [FrontDeskController::class, 'checkIn'])->name('staff.front-desk.check-in');
+    Route::post('/front-desk/{code}/check-out', [FrontDeskController::class, 'checkOut'])->name('staff.front-desk.check-out');
+    Route::get('/payments', [PaymentVerificationController::class, 'index'])->name('staff.payments.index');
+    Route::post('/payments/{payment}/verify', [PaymentVerificationController::class, 'verify'])->name('staff.payments.verify');
+});
+
+Route::middleware(['auth', 'role:admin|housekeeping'])->prefix('housekeeping')->group(function () {
+    Route::get('/rooms', [HousekeepingController::class, 'index'])->name('staff.housekeeping.index');
+    Route::patch('/rooms/{room}/status', [HousekeepingController::class, 'updateStatus'])->name('staff.housekeeping.status');
+});
