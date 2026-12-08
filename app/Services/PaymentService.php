@@ -73,6 +73,73 @@ class PaymentService
     }
 
     /**
+     * Verifikasi pembayaran manual oleh staf (PRD-Backend.md §3.4).
+     *
+     * - `approve` → payment `success`, booking `confirmed`, status bayar sesuai skema.
+     * - `reject` → payment `rejected`, booking kembali `pending_payment` (timer tetap).
+     *
+     * @throws InvalidArgumentException
+     */
+    public function verifyManualPayment(
+        Payment $payment,
+        string $decision,
+        ?string $notes = null,
+        ?int $byUserId = null
+    ): Payment {
+        return DB::transaction(function () use ($payment, $decision, $notes, $byUserId) {
+            $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            if ($payment->payment_type !== Payment::TYPE_MANUAL || $payment->status !== Payment::STATUS_PENDING) {
+                throw new InvalidArgumentException('Hanya pembayaran manual yang menunggu verifikasi dapat diproses.');
+            }
+
+            $booking = Booking::whereKey($payment->booking_id)->lockForUpdate()->firstOrFail();
+            $staffId = $byUserId ?? auth()->id();
+            $oldStatus = $booking->status;
+
+            if ($decision === 'approve') {
+                $payment->update([
+                    'status' => Payment::STATUS_SUCCESS,
+                    'verified_by' => $staffId,
+                    'verified_at' => now(),
+                    'notes' => $notes ?? $payment->notes,
+                ]);
+
+                $booking->update([
+                    'status' => Booking::STATUS_CONFIRMED,
+                    'payment_status' => $booking->payment_scheme === Booking::SCHEME_DP
+                        ? Booking::PAYMENT_DP_PAID
+                        : Booking::PAYMENT_PAID,
+                ]);
+
+                $this->bookings->logStatus($booking, $oldStatus, Booking::STATUS_CONFIRMED, $staffId, 'Pembayaran manual disetujui.');
+            } elseif ($decision === 'reject') {
+                if (blank($notes)) {
+                    throw new InvalidArgumentException('Alasan penolakan wajib diisi.');
+                }
+
+                $payment->update([
+                    'status' => Payment::STATUS_REJECTED,
+                    'verified_by' => $staffId,
+                    'verified_at' => now(),
+                    'notes' => $notes,
+                ]);
+
+                $booking->update([
+                    'status' => Booking::STATUS_PENDING_PAYMENT,
+                    'payment_status' => Booking::PAYMENT_UNPAID,
+                ]);
+
+                $this->bookings->logStatus($booking, $oldStatus, Booking::STATUS_PENDING_PAYMENT, $staffId, 'Pembayaran manual ditolak: '.$notes);
+            } else {
+                throw new InvalidArgumentException('Keputusan verifikasi tidak dikenal.');
+            }
+
+            return $payment->fresh('booking');
+        });
+    }
+
+    /**
      * Membuat transaksi Midtrans Snap. Mengembalikan token & redirect URL.
      * Dipakai halaman pembayaran pada tab gateway (Fase 3 Frontend).
      *

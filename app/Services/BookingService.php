@@ -9,8 +9,11 @@ use App\Models\BookingAddon;
 use App\Models\BookingDetail;
 use App\Models\BookingStatusLog;
 use App\Models\Cancellation;
+use App\Models\ExtraCharge;
+use App\Models\Payment;
 use App\Models\Reschedule;
 use App\Models\Room;
+use App\Models\RoomStatusLog;
 use App\Models\RoomType;
 use App\Models\Voucher;
 use App\Models\VoucherUsage;
@@ -265,6 +268,155 @@ class BookingService
     }
 
     /**
+     * Check-in: alokasi kamar fisik, catat identitas, set `checked_in`
+     * (PRD-Backend.md §3.3). Hanya booking `confirmed` dan kamar `available`.
+     */
+    public function checkIn(Booking $booking, Room $room, array $identity = [], ?int $byUserId = null): Booking
+    {
+        return DB::transaction(function () use ($booking, $room, $identity, $byUserId) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+            $room = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== Booking::STATUS_CONFIRMED) {
+                throw new InvalidArgumentException('Check-in hanya untuk booking yang sudah terkonfirmasi.');
+            }
+
+            $detail = $booking->details()->firstOrFail();
+
+            if ((int) $room->room_type_id !== (int) $detail->room_type_id) {
+                throw new InvalidArgumentException('Kamar tidak sesuai dengan tipe kamar pesanan.');
+            }
+
+            if ($room->status !== Room::STATUS_AVAILABLE) {
+                throw new InvalidArgumentException('Kamar harus berstatus available untuk check-in.');
+            }
+
+            // Kamar juga harus bebas dari booking aktif lain pada rentang tanggal pesanan.
+            $free = $this->availability->getAvailablePhysicalRooms(
+                $detail->room_type_id,
+                $booking->check_in_date,
+                $booking->check_out_date
+            );
+
+            if (! $free->contains('id', $room->id)) {
+                throw new InvalidArgumentException('Kamar sudah dipakai booking lain pada tanggal tersebut.');
+            }
+
+            $staffId = $byUserId ?? auth()->id();
+
+            if ($staffId === null) {
+                throw new InvalidArgumentException('Check-in harus dicatat oleh staf.');
+            }
+
+            $oldStatus = $booking->status;
+
+            $detail->update(['room_id' => $room->id]);
+
+            $booking->update(array_filter([
+                'status' => Booking::STATUS_CHECKED_IN,
+                'identity_type' => $identity['identity_type'] ?? $booking->identity_type,
+                'identity_number' => $identity['identity_number'] ?? $booking->identity_number,
+            ], static fn ($value) => $value !== null));
+
+            $room->update(['status' => Room::STATUS_OCCUPIED]);
+
+            $this->logStatus($booking, $oldStatus, Booking::STATUS_CHECKED_IN, $staffId, 'Check-in ke kamar '.$room->room_number);
+            $this->logRoomStatus($room, Room::STATUS_AVAILABLE, Room::STATUS_OCCUPIED, $staffId);
+
+            return $booking->fresh(['details.room', 'statusLogs']);
+        });
+    }
+
+    /**
+     * Check-out: catat biaya tambahan, lunasi sisa tagihan, set `checked_out`,
+     * dan ubah kamar menjadi `dirty` (PRD-Backend.md §3.3).
+     *
+     * @param  array<int, array{description: string, amount: numeric}>  $extraCharges
+     */
+    public function checkOut(
+        Booking $booking,
+        array $extraCharges = [],
+        string $paymentMethod = Payment::METHOD_CASH,
+        ?int $byUserId = null
+    ): Booking {
+        return DB::transaction(function () use ($booking, $extraCharges, $paymentMethod, $byUserId) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== Booking::STATUS_CHECKED_IN) {
+                throw new InvalidArgumentException('Check-out hanya untuk tamu yang sedang menginap.');
+            }
+
+            $staffId = $byUserId ?? auth()->id();
+
+            if ($staffId === null) {
+                throw new InvalidArgumentException('Check-out harus dicatat oleh staf.');
+            }
+
+            $detail = $booking->details()->with('room')->firstOrFail();
+            $room = $detail->room;
+
+            $extraTotal = 0.0;
+
+            foreach ($extraCharges as $line) {
+                $amount = (float) ($line['amount'] ?? 0);
+
+                if ($amount <= 0 || blank($line['description'] ?? null)) {
+                    continue;
+                }
+
+                ExtraCharge::create([
+                    'booking_id' => $booking->id,
+                    'description' => (string) $line['description'],
+                    'amount' => $amount,
+                    'added_by' => $staffId,
+                ]);
+
+                $extraTotal += $amount;
+            }
+
+            // Yang dibayar di meja = sisa tagihan (bila DP) + seluruh biaya tambahan.
+            $amountToSettle = round((float) $booking->remaining_amount + $extraTotal, 2);
+
+            if ($amountToSettle > 0) {
+                $booking->payments()->create([
+                    'payment_type' => Payment::TYPE_MANUAL,
+                    'payment_method' => $paymentMethod,
+                    'amount' => $amountToSettle,
+                    'status' => Payment::STATUS_SUCCESS,
+                    'verified_by' => $staffId,
+                    'verified_at' => now(),
+                    'notes' => 'Pelunasan saat check-out.',
+                ]);
+            }
+
+            $oldStatus = $booking->status;
+
+            $booking->update([
+                'status' => Booking::STATUS_CHECKED_OUT,
+                'payment_status' => Booking::PAYMENT_PAID,
+                'total_amount' => round((float) $booking->total_amount + $extraTotal, 2),
+                'remaining_amount' => 0,
+                'expires_at' => null,
+            ]);
+
+            if ($room !== null) {
+                $room->update(['status' => Room::STATUS_DIRTY]);
+                $this->logRoomStatus($room, Room::STATUS_OCCUPIED, Room::STATUS_DIRTY, $staffId);
+            }
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CHECKED_OUT,
+                $staffId,
+                $extraTotal > 0 ? 'Check-out dengan biaya tambahan.' : 'Check-out.'
+            );
+
+            return $booking->fresh(['details.room', 'extraCharges', 'payments', 'statusLogs']);
+        });
+    }
+
+    /**
      * Timeline status booking; `changed_by` null berarti sistem.
      */
     public function logStatus(
@@ -283,11 +435,22 @@ class BookingService
         ]);
     }
 
+    /** Audit trail perubahan status kamar oleh staf (housekeeping/check-in/out). */
+    private function logRoomStatus(Room $room, string $oldStatus, string $newStatus, int $userId, ?string $notes = null): void
+    {
+        RoomStatusLog::create([
+            'room_id' => $room->id,
+            'user_id' => $userId,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'notes' => $notes,
+        ]);
+    }
+
     /**
      * Membuat booking + rincian + add-on + pemakaian voucher dalam satu transaksi.
      */
-    private function persistBooking(
-        array $data,
+    private function persistBooking(        array $data,
         ?int $userId,
         string $status,
         ?Room $room = null
