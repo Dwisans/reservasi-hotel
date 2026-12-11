@@ -295,8 +295,8 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | `landing.customer.profile` | `$user` | User | |
 | `admin.dashboard` | `$stats` | array | `revenue_today`, `occupancy_today`, `checkin_today`, `checkout_today`, `dirty_rooms`, `pending_verifications` |
 | | `$revenueTrend` | Collection | 7/30 hari |
-| `admin.receptionist.tape-chart` | `$rooms`, `$bookings`, `$dates` | Collection, Collection, array | Matriks tape chart |
-| `admin.receptionist.front-desk` | `$checkIns`, `$checkOuts`, `$availableRooms` | Collection | |
+| `admin.receptionist.tape-chart` | `$rooms`, `$bookings`, `$dates`, `$cells`, `$unassigned`, `$unassignedRoomTypes`, `$start`, `$end` | Collection, Collection, array | Matriks kamar + booking belum dialokasikan |
+| `admin.receptionist.front-desk` | `$checkIns`, `$checkOuts`, `$availableRooms`, `$tab`, `$date` | Collection | Filter tanggal untuk check-in/out |
 | `admin.receptionist.payments` | `$payments` | LengthAwarePaginator\<Payment\> | Filter status |
 | `admin.housekeeping.room-board` | `$roomsByFloor`, `$summary` | Collection, array | |
 | `admin.master.*` | `$items` | LengthAwarePaginator | Nama disesuaikan per resource: `$roomTypes`, `$rooms`, `$amenities`, `$addons`, `$users` |
