@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\InvalidWebhookSignatureException;
+use App\Jobs\SendBookingVoucherJob;
 use App\Models\Booking;
 use App\Models\Payment;
 use Illuminate\Http\UploadedFile;
@@ -86,7 +87,7 @@ class PaymentService
         ?string $notes = null,
         ?int $byUserId = null
     ): Payment {
-        return DB::transaction(function () use ($payment, $decision, $notes, $byUserId) {
+        $result = DB::transaction(function () use ($payment, $decision, $notes, $byUserId) {
             $payment = Payment::whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if ($payment->payment_type !== Payment::TYPE_MANUAL || $payment->status !== Payment::STATUS_PENDING) {
@@ -137,6 +138,14 @@ class PaymentService
 
             return $payment->fresh('booking');
         });
+
+        // Email E-Voucher dikirim lewat queue agar kegagalan email tidak
+        // membatalkan perubahan status pembayaran/booking.
+        if ($decision === 'approve') {
+            SendBookingVoucherJob::dispatch($result->booking_id);
+        }
+
+        return $result;
     }
 
     /**
@@ -265,6 +274,10 @@ class PaymentService
                 );
             }
         });
+
+        if ($paymentStatus === Payment::STATUS_SUCCESS) {
+            SendBookingVoucherJob::dispatch($booking->id);
+        }
     }
 
     /**

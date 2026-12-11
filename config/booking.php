@@ -21,4 +21,8 @@ return [
     'midtrans_server_key' => env('MIDTRANS_SERVER_KEY'),
     'midtrans_client_key' => env('MIDTRANS_CLIENT_KEY'),
     'midtrans_is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
+
+    // WhatsApp gateway (PRD.md §1, §2.4). Kosong = hanya dicatat ke log.
+    'wa_gateway_url' => env('WA_GATEWAY_URL'),
+    'wa_gateway_token' => env('WA_GATEWAY_TOKEN'),
 ];
