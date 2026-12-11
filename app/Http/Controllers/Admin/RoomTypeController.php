@@ -136,6 +136,7 @@ class RoomTypeController extends Controller
         }
 
         $hasPrimary = $roomType->images()->where('is_primary', true)->exists();
+        $sortBase = $roomType->images()->count();
 
         foreach ($request->file('images') as $index => $file) {
             $path = $file->store('room-types', 'public');
@@ -144,7 +145,7 @@ class RoomTypeController extends Controller
                 'room_type_id' => $roomType->id,
                 'image_path' => $path,
                 'is_primary' => ! $hasPrimary && $index === 0,
-                'sort_order' => $roomType->images()->count() + $index,
+                'sort_order' => $sortBase + $index,
             ]);
         }
     }
