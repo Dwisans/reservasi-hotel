@@ -66,6 +66,47 @@ class AdminOperationsTest extends TestCase
         }
     }
 
+    public function test_halaman_form_admin_bisa_dirender(): void
+    {
+        $amenity = Amenity::create(['name' => 'WiFi', 'icon' => 'bi bi-wifi']);
+        $addon = Addon::create([
+            'name' => 'Breakfast', 'price' => 75000,
+            'unit_type' => Addon::UNIT_PER_PERSON, 'is_active' => true,
+        ]);
+        $season = SeasonalPrice::create([
+            'room_type_id' => $this->roomType->id,
+            'name' => 'Nataru', 'start_date' => '2026-12-20', 'end_date' => '2026-12-31',
+            'price' => 900000, 'priority' => 1,
+        ]);
+        $voucher = Voucher::create([
+            'code' => 'FORM10', 'type' => Voucher::TYPE_PERCENT, 'value' => 10,
+            'min_spend' => 0, 'start_date' => '2026-12-01', 'end_date' => '2026-12-31',
+            'is_active' => true,
+        ]);
+        $room = Room::where('room_number', '101')->firstOrFail();
+
+        $routes = [
+            ['admin.room-types.create', []],
+            ['admin.room-types.edit', [$this->roomType]],
+            ['admin.rooms.create', []],
+            ['admin.rooms.edit', [$room]],
+            ['admin.amenities.create', []],
+            ['admin.amenities.edit', [$amenity]],
+            ['admin.addons.create', []],
+            ['admin.addons.edit', [$addon]],
+            ['admin.users.create', []],
+            ['admin.users.edit', [$this->receptionist]],
+            ['admin.pricing.seasons.create', []],
+            ['admin.pricing.seasons.edit', [$season]],
+            ['admin.vouchers.create', []],
+            ['admin.vouchers.edit', [$voucher]],
+        ];
+
+        foreach ($routes as [$name, $parameters]) {
+            $this->actingAs($this->admin)->get(route($name, $parameters))->assertOk();
+        }
+    }
+
     public function test_admin_membuat_tipe_kamar_dan_menolak_slug_duplikat(): void
     {
         $payload = [
