@@ -160,7 +160,10 @@ class PricingService
         }
 
         if ($subtotal < (float) $voucher->min_spend) {
-            throw new InvalidArgumentException('Minimal transaksi untuk voucher ini belum terpenuhi.');
+            throw new InvalidArgumentException(sprintf(
+                'Minimal transaksi untuk voucher ini Rp %s.',
+                number_format((float) $voucher->min_spend, 0, ',', '.')
+            ));
         }
 
         $discount = $voucher->type === Voucher::TYPE_PERCENT
