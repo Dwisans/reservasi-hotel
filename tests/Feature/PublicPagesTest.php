@@ -41,12 +41,17 @@ class PublicPagesTest extends TestCase
             ->assertSee('Mulai dari');
 
         // Dengan tanggal: tampilkan rincian tarif per malam dan sisa kuota.
-        $this->get('/rooms?check_in_date=2026-12-10&check_out_date=2026-12-12')
+        // Pakai akhir pekan berikutnya agar label "Weekend" selalu teruji.
+        $saturday = now()->startOfDay()->next('Saturday');
+        $checkIn = $saturday->toDateString();
+        $checkOut = $saturday->copy()->addDays(2)->toDateString();
+
+        $this->get('/rooms?check_in_date='.$checkIn.'&check_out_date='.$checkOut)
             ->assertOk()
             ->assertSee('Rincian tarif per malam')
             ->assertSee('Sisa 1 kamar');
 
-        $this->get('/rooms/'.$roomType->slug.'?check_in_date=2026-12-10&check_out_date=2026-12-12')
+        $this->get('/rooms/'.$roomType->slug.'?check_in_date='.$checkIn.'&check_out_date='.$checkOut)
             ->assertOk()
             ->assertSee($roomType->name)
             ->assertSee('Weekend');
