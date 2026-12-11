@@ -88,7 +88,7 @@
                                         <select class="form-select @error('room_type_id') is-invalid @enderror" id="room_type_id" name="room_type_id" required>
                                             <option value="">Pilih tipe</option>
                                             @foreach ($roomTypes as $type)
-                                                <option value="{{ $type->id }}" @selected((string) old('room_type_id', $prefill['room_type_id']) === (string) $type->id)>
+                                                <option value="{{ $type->id }}" data-base-price="{{ (float) $type->base_price }}" @selected((string) old('room_type_id', $prefill['room_type_id']) === (string) $type->id)>
                                                     {{ $type->name }} — Rp {{ number_format($type->base_price, 0, ',', '.') }}/malam
                                                 </option>
                                             @endforeach
@@ -153,7 +153,9 @@
                                         </div>
                                         <input type="number" class="form-control form-control-sm" style="width:90px"
                                             id="qty{{ $addon->id }}" name="addons[{{ $addon->id }}]" min="1" max="20"
-                                            value="{{ old('addons.'.$addon->id, 1) }}" disabled>
+                                            value="{{ old('addons.'.$addon->id, 1) }}" disabled
+                                            data-addon-price="{{ (float) $addon->price }}"
+                                            data-addon-unit="{{ $addon->unit_type }}">
                                     </div>
                                 @empty
                                     <p class="text-muted mb-0">Belum ada layanan tambahan aktif.</p>
@@ -164,6 +166,35 @@
 
                     {{-- Pembayaran --}}
                     <div class="col-xl-5">
+                        <div class="card card-border mb-3">
+                            <div class="card-header"><h6 class="mb-0">Ringkasan Biaya</h6></div>
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between fs-7 mb-1">
+                                    <span>Kamar <span data-sum-nights>1</span> malam</span>
+                                    <span data-sum-room>Rp 0</span>
+                                </div>
+                                <div class="d-flex justify-content-between fs-7 mb-1">
+                                    <span>Layanan tambahan</span>
+                                    <span data-sum-addons>Rp 0</span>
+                                </div>
+                                <div class="d-flex justify-content-between fs-7 mb-1">
+                                    <span>Pajak &amp; layanan ({{ (float) config('booking.tax_rate') + (float) config('booking.service_charge_rate') }}%)</span>
+                                    <span data-sum-tax>Rp 0</span>
+                                </div>
+                                <div class="d-flex justify-content-between border-top pt-2 mt-2">
+                                    <span class="fw-medium">Total</span>
+                                    <span class="fw-bold" data-sum-total>Rp 0</span>
+                                </div>
+                                <div class="d-flex justify-content-between fs-7">
+                                    <span>Bayar sekarang</span>
+                                    <span class="fw-medium" data-sum-due>Rp 0</span>
+                                </div>
+                                <div class="fs-8 text-muted mt-2">
+                                    Estimasi memakai tarif dasar; tarif weekend/high season dihitung ulang saat disimpan.
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="card card-border mb-3">
                             <div class="card-header"><h6 class="mb-0">Pembayaran</h6></div>
                             <div class="card-body">
@@ -242,5 +273,66 @@
             box.addEventListener('change', sync);
             sync();
         });
+
+        // Ringkasan biaya real-time (tarif dasar + add-on + pajak).
+        (function () {
+            var typeSelect = document.getElementById('room_type_id');
+            var inDate = document.getElementById('check_in_date');
+            var outDate = document.getElementById('check_out_date');
+            var adultsInput = document.getElementById('adults');
+            var scheme = document.getElementById('payment_scheme');
+            var taxRate = {{ (float) config('booking.tax_rate') + (float) config('booking.service_charge_rate') }} / 100;
+
+            function money(value) {
+                return 'Rp ' + Math.round(value).toLocaleString('id-ID');
+            }
+
+            function nights() {
+                var start = new Date(inDate.value);
+                var end = new Date(outDate.value);
+
+                if (!inDate.value || !outDate.value || isNaN(start) || isNaN(end) || end <= start) {
+                    return 0;
+                }
+
+                return Math.round((end - start) / 86400000);
+            }
+
+            function recalc() {
+                var totalNights = nights();
+                var option = typeSelect.selectedOptions[0];
+                var basePrice = option ? parseFloat(option.dataset.basePrice || '0') : 0;
+                var adults = Math.max(1, parseInt(adultsInput.value || '1', 10));
+                var roomTotal = basePrice * totalNights;
+                var addonTotal = 0;
+
+                document.querySelectorAll('.addon-check:checked').forEach(function (box) {
+                    var qty = document.getElementById(box.dataset.target);
+                    if (!qty) return;
+
+                    var multiplier = qty.dataset.addonUnit === 'per_night'
+                        ? totalNights
+                        : (qty.dataset.addonUnit === 'per_person' ? adults : 1);
+
+                    addonTotal += parseFloat(qty.dataset.addonPrice || '0')
+                        * Math.max(1, parseInt(qty.value || '1', 10)) * multiplier;
+                });
+
+                var tax = (roomTotal + addonTotal) * taxRate;
+                var total = roomTotal + addonTotal + tax;
+                var due = scheme.value === 'dp_50' ? total / 2 : total;
+
+                document.querySelector('[data-sum-nights]').textContent = totalNights;
+                document.querySelector('[data-sum-room]').textContent = money(roomTotal);
+                document.querySelector('[data-sum-addons]').textContent = money(addonTotal);
+                document.querySelector('[data-sum-tax]').textContent = money(tax);
+                document.querySelector('[data-sum-total]').textContent = money(total);
+                document.querySelector('[data-sum-due]').textContent = money(due);
+            }
+
+            document.addEventListener('input', recalc);
+            document.addEventListener('change', recalc);
+            recalc();
+        })();
     </script>
 @endpush

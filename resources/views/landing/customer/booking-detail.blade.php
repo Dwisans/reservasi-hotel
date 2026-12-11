@@ -35,6 +35,9 @@
                                 <div class="col-md-6">
                                     <div class="fs-14 text-muted">Tipe Kamar</div>
                                     <div class="fw-bold">{{ $detail?->roomType?->name ?? '-' }}</div>
+                                    @if ($detail?->room)
+                                        <div class="fs-14 text-muted">Nomor kamar: {{ $detail->room->room_number }}</div>
+                                    @endif
                                 </div>
                                 <div class="col-md-3">
                                     <div class="fs-14 text-muted">Tanggal</div>
