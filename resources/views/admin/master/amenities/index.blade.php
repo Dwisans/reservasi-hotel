@@ -1,0 +1,77 @@
+@extends('admin.layouts.app')
+
+@section('content')
+    <div class="container-xxl">
+        <div class="hk-pg-header pt-7">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+                <div>
+                    <h1 class="pg-title">Master Data</h1>
+                    <p>Fasilitas kamar yang bisa dipasang pada tiap tipe kamar.</p>
+                </div>
+                <a href="{{ route('admin.amenities.create') }}" class="btn btn-primary btn-sm">Tambah Fasilitas</a>
+            </div>
+        </div>
+
+        <div class="hk-pg-body">
+            @include('admin.master._tabs')
+
+            <div class="card card-border">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="mb-0">Daftar Fasilitas</h6>
+                    <form action="{{ route('admin.amenities.index') }}" method="GET" class="d-flex gap-2">
+                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm"
+                            placeholder="Cari fasilitas" style="min-width:200px">
+                        <button type="submit" class="btn btn-light btn-sm">Cari</button>
+                        @if ($search !== '')
+                            <a href="{{ route('admin.amenities.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+                        @endif
+                    </form>
+                </div>
+
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Nama</th>
+                                    <th>Ikon</th>
+                                    <th class="text-center">Dipakai</th>
+                                    <th class="text-end">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($amenities as $amenity)
+                                    <tr>
+                                        <td class="fw-medium text-dark">{{ $amenity->name }}</td>
+                                        <td class="fs-7 text-muted">{{ $amenity->icon ?: '—' }}</td>
+                                        <td class="text-center">{{ $amenity->room_types_count }} tipe kamar</td>
+                                        <td class="text-end text-nowrap">
+                                            <a href="{{ route('admin.amenities.edit', $amenity) }}"
+                                                class="btn btn-sm btn-outline-primary">Ubah</a>
+                                            <form action="{{ route('admin.amenities.destroy', $amenity) }}" method="POST"
+                                                class="d-inline" onsubmit="return confirm('Hapus fasilitas {{ $amenity->name }}?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-5">Belum ada fasilitas.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                @if ($amenities->hasPages())
+                    <div class="card-footer">
+                        {{ $amenities->links('pagination::bootstrap-5') }}
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+@endsection
