@@ -178,6 +178,7 @@ Hanya endpoint berikut yang mengembalikan JSON. Sumber: `PRD-Frontend.md` §8.7 
 |---|--------|-----|-----------|-------------------|------------|---------|----------|--------|
 | 51 | GET | `/api/availability` | `api.availability` | `Public\AvailabilityController@check` | – | `room_type_id`, `check_in_date`, `check_out_date` | `{ "available": 3, "room_type_id": 2 }` | `PRD-Frontend.md` §4.2 `[BARU]` |
 | 52 | POST | `/api/vouchers/validate` | `api.vouchers.validate` | `Customer\VoucherController@validate` | `auth` | `code`, `subtotal` | `{ "valid": true, "discount": 150000, "message": "..." }` | `PRD-Frontend.md` §4.4 `[BARU]` |
+| 53 | GET | `/api/price-quote` | `api.price-quote` | `Public\PriceQuoteController@show` | – | `room_type_id`, `check_in_date`, `check_out_date`, `rooms`, `adults`, `payment_scheme` | `{ "nights": 2, "total": 660000, "available": 3, ... }` | `PRD-Frontend.md` §4.6 (selisih harga reschedule) |
 | 53 | POST | `/api/payments/webhook` | `api.payments.webhook` | `Public\PaymentWebhookController@handle` | – (CSRF dikecualikan, verifikasi signature) | payload gateway (Midtrans/Xendit) | `200 OK` / `401 Unauthorized` | `PRD-Backend.md` §6.1 |
 
 **Aturan endpoint JSON:**
