@@ -284,11 +284,23 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | `admin.receptionist.front-desk` | `$checkIns`, `$checkOuts`, `$availableRooms` | Collection | |
 | `admin.receptionist.payments` | `$payments` | LengthAwarePaginator\<Payment\> | Filter status |
 | `admin.housekeeping.room-board` | `$roomsByFloor`, `$summary` | Collection, array | |
-| `admin.master.*` | `$items` | LengthAwarePaginator | Nama disesuaikan per resource: `$roomTypes`, `$rooms`, `$amenities`, `$addons`, `$users` |
-| `admin.pricing.index` | `$roomTypes` | Collection\<RoomType\> | |
-| `admin.pricing.seasons` | `$seasons`, `$roomTypes` | Collection | |
-| `admin.pricing.vouchers` | `$vouchers` | LengthAwarePaginator | |
-| `admin.reports.index` | `$summary`, `$revenueByDay`, `$revenueByRoomType` | array, Collection, Collection | |
+| `admin.master.room-types.index` | `$roomTypes`, `$search` | LengthAwarePaginator\<RoomType\>, string | Dengan `rooms_count` |
+| `admin.master.room-types.form` | `$roomType`, `$amenities`, `$selectedAmenities` | RoomType, Collection\<Amenity\>, array | Form create/edit |
+| `admin.master.rooms.index` | `$rooms`, `$roomTypes`, `$statuses`, `$filters` | LengthAwarePaginator\<Room\>, Collection, array, array | `$filters`: `q`, `room_type_id`, `status` |
+| `admin.master.rooms.form` | `$room`, `$roomTypes`, `$statuses` | Room, Collection\<RoomType\>, array | |
+| `admin.master.amenities.index` | `$amenities`, `$search` | LengthAwarePaginator\<Amenity\>, string | Dengan `room_types_count` |
+| `admin.master.amenities.form` | `$amenity` | Amenity | |
+| `admin.master.addons.index` | `$addons`, `$search` | LengthAwarePaginator\<Addon\>, string | |
+| `admin.master.addons.form` | `$addon`, `$units` | Addon, array | `$units`: `unit_type` => label |
+| `admin.users.index` | `$users`, `$roles`, `$filters` | LengthAwarePaginator\<User\>, array, array | `$filters`: `q`, `role` |
+| `admin.users.form` | `$user`, `$roles` | User, array | `$roles`: `role` => label |
+| `admin.pricing.index` | `$roomTypes`, `$previews`, `$weekdayDate`, `$weekendDate` | Collection\<RoomType\>, array, Carbon, Carbon | `$previews[id]`: `weekday`, `weekend`, `season`, `season_name` |
+| `admin.pricing.seasons.index` | `$seasons`, `$roomTypes`, `$roomTypeId` | LengthAwarePaginator\<SeasonalPrice\>, Collection, int nullable | |
+| `admin.pricing.seasons.form` | `$season`, `$roomTypes` | SeasonalPrice, Collection\<RoomType\> | |
+| `admin.pricing.vouchers.index` | `$vouchers`, `$search` | LengthAwarePaginator\<Voucher\>, string | |
+| `admin.pricing.vouchers.form` | `$voucher` | Voucher | |
+| `admin.reports.index` | `$from`, `$to`, `$roomTypeId`, `$roomTypes`, `$summary`, `$daily`, `$occupancy`, `$byRoomType` | Carbon, Carbon, int nullable, Collection, array, array, array, array | `$summary`: `revenue`, `bookings`, `occupancy`, `avg_nights`, `room_nights` |
+| `admin.reports.pdf` | `$report`, `$from`, `$to`, `$roomTypeId` | array, Carbon, Carbon, int nullable | `$report`: `from`, `to`, `summary`, `daily`, `occupancy`, `by_room_type`, `room_type` |
 
 ---
 

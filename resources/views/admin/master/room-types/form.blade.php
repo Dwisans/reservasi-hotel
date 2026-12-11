@@ -1,0 +1,155 @@
+@extends('admin.layouts.app')
+
+@section('content')
+    @php
+        $isEdit = $roomType->exists;
+        $selected = old('amenities', $selectedAmenities);
+        $existingImages = $isEdit ? $roomType->images()->orderBy('sort_order')->get() : collect();
+    @endphp
+
+    <div class="container-xxl">
+        <div class="hk-pg-header pt-7">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
+                <div>
+                    <h1 class="pg-title">{{ $isEdit ? 'Ubah Tipe Kamar' : 'Tambah Tipe Kamar' }}</h1>
+                    <p>{{ $isEdit ? $roomType->name : 'Lengkapi tarif, kapasitas, dan fasilitas tipe kamar baru.' }}</p>
+                </div>
+                <a href="{{ route('admin.room-types.index') }}" class="btn btn-light btn-sm">&larr; Kembali</a>
+            </div>
+        </div>
+
+        <div class="hk-pg-body">
+            @include('admin.partials.errors')
+
+            <form action="{{ $isEdit ? route('admin.room-types.update', $roomType) : route('admin.room-types.store') }}"
+                method="POST" enctype="multipart/form-data">
+                @csrf
+                @if ($isEdit)
+                    @method('PUT')
+                @endif
+
+                <div class="row g-3">
+                    <div class="col-xl-8">
+                        <div class="card card-border mb-3">
+                            <div class="card-header"><h6 class="mb-0">Informasi Tipe Kamar</h6></div>
+                            <div class="card-body">
+                                <div class="row g-3">
+                                    <div class="col-md-8">
+                                        <label class="form-label" for="name">Nama tipe kamar <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control @error('name') is-invalid @enderror"
+                                            id="name" name="name" value="{{ old('name', $roomType->name) }}" required>
+                                        @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="slug">Slug</label>
+                                        <input type="text" class="form-control @error('slug') is-invalid @enderror"
+                                            id="slug" name="slug" value="{{ old('slug', $roomType->slug) }}"
+                                            placeholder="otomatis dari nama">
+                                        @error('slug')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                        <div class="form-text">Dipakai pada URL katalog: /rooms/slug.</div>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="base_price">Tarif weekday (Rp) <span class="text-danger">*</span></label>
+                                        <input type="number" min="0" step="1000" class="form-control @error('base_price') is-invalid @enderror"
+                                            id="base_price" name="base_price" value="{{ old('base_price', (float) $roomType->base_price) }}" required>
+                                        @error('base_price')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label" for="weekend_price">Tarif weekend (Rp) <span class="text-danger">*</span></label>
+                                        <input type="number" min="0" step="1000" class="form-control @error('weekend_price') is-invalid @enderror"
+                                            id="weekend_price" name="weekend_price" value="{{ old('weekend_price', (float) $roomType->weekend_price) }}" required>
+                                        @error('weekend_price')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="capacity">Kapasitas (orang) <span class="text-danger">*</span></label>
+                                        <input type="number" min="1" max="20" class="form-control @error('capacity') is-invalid @enderror"
+                                            id="capacity" name="capacity" value="{{ old('capacity', $roomType->capacity) }}" required>
+                                        @error('capacity')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="size">Luas (m&sup2;) <span class="text-danger">*</span></label>
+                                        <input type="number" min="1" class="form-control @error('size') is-invalid @enderror"
+                                            id="size" name="size" value="{{ old('size', $roomType->size) }}" required>
+                                        @error('size')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label" for="bed_type">Tipe tempat tidur <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control @error('bed_type') is-invalid @enderror"
+                                            id="bed_type" name="bed_type" value="{{ old('bed_type', $roomType->bed_type) }}"
+                                            placeholder="mis. King, Twin" required>
+                                        @error('bed_type')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label class="form-label" for="description">Deskripsi</label>
+                                        <textarea class="form-control @error('description') is-invalid @enderror"
+                                            id="description" name="description" rows="4">{{ old('description', $roomType->description) }}</textarea>
+                                        @error('description')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card-border">
+                            <div class="card-header"><h6 class="mb-0">Fasilitas Kamar</h6></div>
+                            <div class="card-body">
+                                @forelse ($amenities as $amenity)
+                                    <div class="form-check form-check-inline mb-2">
+                                        <input class="form-check-input" type="checkbox" id="amenity{{ $amenity->id }}"
+                                            name="amenities[]" value="{{ $amenity->id }}" @checked(in_array($amenity->id, $selected))>
+                                        <label class="form-check-label" for="amenity{{ $amenity->id }}">{{ $amenity->name }}</label>
+                                    </div>
+                                @empty
+                                    <p class="text-muted mb-0">Belum ada fasilitas. Tambahkan melalui tab Fasilitas.</p>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-xl-4">
+                        <div class="card card-border mb-3">
+                            <div class="card-header"><h6 class="mb-0">Publikasi</h6></div>
+                            <div class="card-body">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="is_active" name="is_active" value="1"
+                                        @checked(old('is_active', $roomType->is_active))>
+                                    <label class="form-check-label" for="is_active">Tampilkan di katalog publik</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card-border mb-3">
+                            <div class="card-header"><h6 class="mb-0">Foto</h6></div>
+                            <div class="card-body">
+                                @if ($existingImages->isNotEmpty())
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        @foreach ($existingImages as $image)
+                                            <img src="{{ asset('storage/'.$image->image_path) }}" alt="Foto {{ $roomType->name }}"
+                                                class="rounded border" style="width:96px;height:72px;object-fit:cover">
+                                        @endforeach
+                                    </div>
+                                @endif
+                                <label class="form-label" for="images">Unggah foto baru</label>
+                                <input type="file" class="form-control @error('images') is-invalid @enderror"
+                                    id="images" name="images[]" accept="image/*" multiple>
+                                @error('images')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                <div class="form-text">Bisa lebih dari satu. Foto pertama otomatis jadi foto utama.</div>
+                            </div>
+                        </div>
+
+                        <div class="card card-border">
+                            <div class="card-body d-flex gap-2">
+                                <button type="submit" class="btn btn-primary flex-fill">
+                                    {{ $isEdit ? 'Simpan Perubahan' : 'Simpan Tipe Kamar' }}
+                                </button>
+                                <a href="{{ route('admin.room-types.index') }}" class="btn btn-light">Batal</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+@endsection

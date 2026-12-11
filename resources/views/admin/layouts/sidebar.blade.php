@@ -134,8 +134,8 @@
                 <div class="menu-group">
                     <div class="nav-header"><span>Admin</span></div>
                     <ul class="navbar-nav flex-column">
-                        <li class="nav-item">
-                            <a class="nav-link" href="javascript:void(0);">
+                        <li class="nav-item {{ request()->routeIs('admin.room-types.*', 'admin.rooms.*', 'admin.amenities.*', 'admin.addons.*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('admin.room-types.index') }}">
                                 <span class="nav-icon-wrap"><span class="svg-icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-box" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                                         <polyline points="12 3 20 7.5 20 16.5 12 21 4 16.5 4 7.5 12 3" />
@@ -143,11 +143,10 @@
                                     </svg>
                                 </span></span>
                                 <span class="nav-link-text">Master Data</span>
-                                <span class="badge badge-sm badge-soft-secondary ms-auto">Fase 6</span>
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="javascript:void(0);">
+                        <li class="nav-item {{ request()->routeIs('admin.pricing.*', 'admin.vouchers.*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('admin.pricing.index') }}">
                                 <span class="nav-icon-wrap"><span class="svg-icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-tag" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
@@ -155,11 +154,10 @@
                                     </svg>
                                 </span></span>
                                 <span class="nav-link-text">Tarif &amp; Promo</span>
-                                <span class="badge badge-sm badge-soft-secondary ms-auto">Fase 6</span>
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="javascript:void(0);">
+                        <li class="nav-item {{ request()->routeIs('admin.users.*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('admin.users.index') }}">
                                 <span class="nav-icon-wrap"><span class="svg-icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-users" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                                         <circle cx="9" cy="7" r="4" />
@@ -169,11 +167,10 @@
                                     </svg>
                                 </span></span>
                                 <span class="nav-link-text">Pengguna &amp; Role</span>
-                                <span class="badge badge-sm badge-soft-secondary ms-auto">Fase 6</span>
                             </a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="javascript:void(0);">
+                        <li class="nav-item {{ request()->routeIs('admin.reports.*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('admin.reports.index') }}">
                                 <span class="nav-icon-wrap"><span class="svg-icon">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-chart-bar" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                                         <rect x="3" y="12" width="6" height="8" rx="1" />
@@ -182,7 +179,6 @@
                                     </svg>
                                 </span></span>
                                 <span class="nav-link-text">Laporan</span>
-                                <span class="badge badge-sm badge-soft-secondary ms-auto">Fase 6</span>
                             </a>
                         </li>
                     </ul>
