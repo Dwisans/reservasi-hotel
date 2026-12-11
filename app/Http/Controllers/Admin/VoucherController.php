@@ -79,6 +79,10 @@ class VoucherController extends Controller
     /** @return array<string, mixed> */
     private function validated(Request $request, ?Voucher $voucher = null): array
     {
+        // Kode disimpan huruf besar; normalisasi dulu agar cek unik konsisten
+        // antara input "promo50" dan data tersimpan "PROMO50".
+        $request->merge(['code' => strtoupper(trim((string) $request->input('code')))]);
+
         $data = $request->validate([
             'code' => ['required', 'string', 'max:30', Rule::unique('vouchers', 'code')->ignore($voucher?->id)],
             'type' => ['required', Rule::in([Voucher::TYPE_FIXED, Voucher::TYPE_PERCENT])],
