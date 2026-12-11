@@ -1,5 +1,14 @@
 <?php
 
+use App\Http\Controllers\Admin\AddonController;
+use App\Http\Controllers\Admin\AmenityController;
+use App\Http\Controllers\Admin\PricingController;
+use App\Http\Controllers\Admin\ReportController;
+use App\Http\Controllers\Admin\RoomController as AdminRoomController;
+use App\Http\Controllers\Admin\RoomTypeController;
+use App\Http\Controllers\Admin\SeasonRateController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\VoucherController;
 use App\Http\Controllers\Customer\BookingController;
 use App\Http\Controllers\Customer\CustomerBookingController;
 use App\Http\Controllers\Customer\PaymentController;
@@ -88,4 +97,22 @@ Route::middleware(['auth', 'role:admin|receptionist'])->prefix('receptionist')->
 Route::middleware(['auth', 'role:admin|housekeeping'])->prefix('housekeeping')->group(function () {
     Route::get('/rooms', [HousekeepingController::class, 'index'])->name('staff.housekeeping.index');
     Route::patch('/rooms/{room}/status', [HousekeepingController::class, 'updateStatus'])->name('staff.housekeeping.status');
+});
+
+// Admin: master data, tarif & promo, pengguna, laporan (KONTRAK-ROUTING §6).
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::resource('room-types', RoomTypeController::class)->except('show');
+    Route::resource('rooms', AdminRoomController::class)->except('show');
+    Route::resource('amenities', AmenityController::class)->except('show');
+    Route::resource('addons', AddonController::class)->except('show');
+    Route::resource('users', UserController::class)->except('show');
+
+    Route::get('pricing', [PricingController::class, 'index'])->name('pricing.index');
+    Route::put('pricing', [PricingController::class, 'update'])->name('pricing.update');
+    Route::resource('pricing/seasons', SeasonRateController::class)->except('show')->names('pricing.seasons');
+    Route::resource('vouchers', VoucherController::class)->except('show');
+
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/export/excel', [ReportController::class, 'exportExcel'])->name('reports.export.excel');
+    Route::get('reports/export/pdf', [ReportController::class, 'exportPdf'])->name('reports.export.pdf');
 });

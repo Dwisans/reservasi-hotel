@@ -1,0 +1,245 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Addon;
+use App\Models\Amenity;
+use App\Models\Booking;
+use App\Models\Room;
+use App\Models\RoomType;
+use App\Models\SeasonalPrice;
+use App\Models\User;
+use App\Models\Voucher;
+use App\Services\BookingService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Tests\TestCase;
+
+/**
+ * Fase 6: CRUD admin, validasi unik/beririsan, dan ekspor laporan.
+ * Test ini merender view, jadi dijalankan setelah branch frontend digabung.
+ */
+class AdminOperationsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+    private User $receptionist;
+    private RoomType $roomType;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->receptionist = User::factory()->create(['role' => User::ROLE_RECEPTIONIST]);
+
+        $this->roomType = RoomType::create([
+            'name' => 'Deluxe', 'slug' => 'deluxe',
+            'base_price' => 300000, 'weekend_price' => 400000,
+            'capacity' => 2, 'size' => 24, 'bed_type' => 'Queen', 'is_active' => true,
+        ]);
+
+        Room::create([
+            'room_type_id' => $this->roomType->id,
+            'room_number' => '101', 'floor' => 1, 'status' => Room::STATUS_AVAILABLE,
+        ]);
+    }
+
+    public function test_hanya_admin_bisa_membuka_halaman_admin(): void
+    {
+        $routes = [
+            'admin.room-types.index',
+            'admin.rooms.index',
+            'admin.amenities.index',
+            'admin.addons.index',
+            'admin.users.index',
+            'admin.pricing.index',
+            'admin.pricing.seasons.index',
+            'admin.vouchers.index',
+            'admin.reports.index',
+        ];
+
+        foreach ($routes as $route) {
+            $this->actingAs($this->admin)->get(route($route))->assertOk();
+            $this->actingAs($this->receptionist)->get(route($route))->assertForbidden();
+        }
+    }
+
+    public function test_admin_membuat_tipe_kamar_dan_menolak_slug_duplikat(): void
+    {
+        $payload = [
+            'name' => 'Family Room',
+            'slug' => 'family-room',
+            'description' => 'Kamar keluarga',
+            'base_price' => 750000,
+            'weekend_price' => 850000,
+            'capacity' => 4,
+            'size' => 40,
+            'bed_type' => 'King',
+            'is_active' => 1,
+        ];
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.room-types.store'), $payload)
+            ->assertRedirect(route('admin.room-types.index'));
+
+        $this->assertDatabaseHas('room_types', ['slug' => 'family-room']);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.room-types.store'), $payload)
+            ->assertSessionHasErrors('slug');
+
+        $this->assertSame(2, RoomType::count());
+    }
+
+    public function test_nomor_kamar_harus_unik(): void
+    {
+        $payload = [
+            'room_type_id' => $this->roomType->id,
+            'room_number' => '101',
+            'floor' => 1,
+            'status' => Room::STATUS_AVAILABLE,
+        ];
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.rooms.store'), $payload)
+            ->assertSessionHasErrors('room_number');
+
+        $payload['room_number'] = '102';
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.rooms.store'), $payload)
+            ->assertRedirect(route('admin.rooms.index'));
+
+        $this->assertDatabaseHas('rooms', ['room_number' => '102']);
+    }
+
+    public function test_admin_memperbarui_tarif_banyak_tipe_sekaligus(): void
+    {
+        $this->actingAs($this->admin)
+            ->put(route('admin.pricing.update'), [
+                'prices' => [
+                    $this->roomType->id => ['base_price' => 325000, 'weekend_price' => 425000],
+                ],
+            ])
+            ->assertRedirect(route('admin.pricing.index'));
+
+        $this->roomType->refresh();
+        $this->assertSame(325000.0, (float) $this->roomType->base_price);
+        $this->assertSame(425000.0, (float) $this->roomType->weekend_price);
+    }
+
+    public function test_periode_high_season_beririsan_ditolak(): void
+    {
+        SeasonalPrice::create([
+            'room_type_id' => $this->roomType->id,
+            'name' => 'Nataru',
+            'start_date' => '2026-12-20',
+            'end_date' => '2026-12-31',
+            'price' => 900000,
+            'priority' => 1,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.pricing.seasons.store'), [
+                'room_type_id' => $this->roomType->id,
+                'name' => 'Tumpang tindih',
+                'start_date' => '2026-12-25',
+                'end_date' => '2027-01-02',
+                'price' => 950000,
+                'priority' => 2,
+            ])
+            ->assertSessionHasErrors('start_date');
+
+        $this->assertSame(1, SeasonalPrice::count());
+    }
+
+    public function test_admin_membuat_voucher_dan_menolak_kode_duplikat(): void
+    {
+        $payload = [
+            'code' => 'promo50',
+            'type' => Voucher::TYPE_PERCENT,
+            'value' => 50,
+            'min_spend' => 500000,
+            'max_discount' => 250000,
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-31',
+            'quota' => 10,
+            'is_active' => 1,
+        ];
+
+        $this->actingAs($this->admin)->post(route('admin.vouchers.store'), $payload)->assertRedirect();
+        $this->assertDatabaseHas('vouchers', ['code' => 'PROMO50']);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.vouchers.store'), $payload)
+            ->assertSessionHasErrors('code');
+    }
+
+    public function test_admin_tidak_bisa_menghapus_akun_sendiri(): void
+    {
+        $this->actingAs($this->admin)
+            ->delete(route('admin.users.destroy', $this->admin))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('users', ['id' => $this->admin->id]);
+    }
+
+    public function test_laporan_menampilkan_angka_dan_bisa_diekspor(): void
+    {
+        $user = User::factory()->create(['role' => User::ROLE_GUEST]);
+        $checkIn = Carbon::today();
+        $checkOut = $checkIn->copy()->addDay();
+
+        $booking = app(BookingService::class)->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => $checkIn->toDateString(),
+            'check_out_date' => $checkOut->toDateString(),
+            'rooms' => 1,
+            'adults' => 2,
+            'children' => 0,
+            'customer_name' => 'Tamu Ekspor',
+            'customer_email' => 'ekspor@test.id',
+            'customer_phone' => '081200000002',
+        ], $user->id);
+        $booking->update(['status' => Booking::STATUS_CONFIRMED, 'payment_status' => Booking::PAYMENT_PAID]);
+
+        $filters = ['from' => $checkIn->toDateString(), 'to' => $checkOut->toDateString()];
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.reports.index', $filters))
+            ->assertOk()
+            ->assertSee('Laporan')
+            ->assertViewHas('summary', fn (array $summary) => $summary['bookings'] === 1
+                && $summary['revenue'] === (float) $booking->total_amount);
+
+        $excel = $this->actingAs($this->admin)->get(route('admin.reports.export.excel', $filters));
+        $excel->assertOk();
+        $this->assertStringContainsString('.xlsx', (string) $excel->headers->get('content-disposition'));
+
+        $pdf = $this->actingAs($this->admin)->get(route('admin.reports.export.pdf', $filters));
+        $pdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('content-type'));
+    }
+
+    public function test_amenity_dan_addon_bisa_dikelola(): void
+    {
+        $this->actingAs($this->admin)
+            ->post(route('admin.amenities.store'), ['name' => 'Bathtub', 'icon' => 'bi bi-bath'])
+            ->assertRedirect(route('admin.amenities.index'));
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.addons.store'), [
+                'name' => 'Breakfast',
+                'price' => 75000,
+                'unit_type' => Addon::UNIT_PER_PERSON,
+                'is_active' => 1,
+            ])
+            ->assertRedirect(route('admin.addons.index'));
+
+        $this->assertDatabaseHas('amenities', ['name' => 'Bathtub']);
+        $this->assertDatabaseHas('addons', ['name' => 'Breakfast', 'unit_type' => Addon::UNIT_PER_PERSON]);
+        $this->assertGreaterThan(0, Amenity::count());
+    }
+}
