@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Room;
+use App\Models\RoomType;
 use App\Services\AvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,6 +14,10 @@ use Illuminate\View\View;
 /**
  * Kalender okupansi / tape chart (route #30, PRD-Frontend.md §5.2).
  * Baris = unit kamar fisik, kolom = tanggal.
+ *
+ * Booking online belum punya nomor kamar sampai check-in (KONTRAK-DATA §2.2),
+ * jadi booking aktif yang belum dialokasikan ditampilkan pada baris per tipe kamar
+ * agar resepsionis tetap melihat reservasi terverifikasi.
  */
 class TapeChartController extends Controller
 {
@@ -34,29 +39,40 @@ class TapeChartController extends Controller
             ->orderBy('room_number')
             ->get();
 
-        $bookings = Booking::with('details')
+        $bookings = Booking::with(['details.roomType'])
             ->whereIn('status', AvailabilityService::ACTIVE_STATUSES)
             ->whereDate('check_in_date', '<', $end->toDateString())
             ->whereDate('check_out_date', '>', $start->toDateString())
+            ->orderBy('check_in_date')
             ->get();
 
-        // cells[room_id][Y-m-d] = Booking, hanya untuk kamar yang sudah dialokasikan.
+        // cells[room_id][Y-m-d] = Booking untuk kamar yang sudah dialokasikan.
         $cells = [];
 
+        // unassigned[room_type_id][Y-m-d][] = Booking yang belum punya nomor kamar.
+        $unassigned = [];
+
         foreach ($bookings as $booking) {
+            // Potong rentang booking ke rentang tanggal yang sedang ditampilkan.
+            $from = $booking->check_in_date->copy()->max($start);
+            $to = $booking->check_out_date->copy()->min($end);
+
             foreach ($booking->details as $detail) {
-                if ($detail->room_id === null) {
-                    continue;
-                }
+                for ($cursor = $from->copy(); $cursor->lt($to); $cursor->addDay()) {
+                    $key = $cursor->toDateString();
 
-                $cursor = $booking->check_in_date->copy();
-
-                while ($cursor->lt($booking->check_out_date)) {
-                    $cells[$detail->room_id][$cursor->toDateString()] = $booking;
-                    $cursor->addDay();
+                    if ($detail->room_id === null) {
+                        $unassigned[$detail->room_type_id][$key][] = $booking;
+                    } else {
+                        $cells[$detail->room_id][$key] = $booking;
+                    }
                 }
             }
         }
+
+        $unassignedRoomTypes = RoomType::whereIn('id', array_keys($unassigned))
+            ->orderBy('name')
+            ->get();
 
         return view('admin.receptionist.tape-chart', [
             'rooms' => $rooms,
@@ -65,6 +81,8 @@ class TapeChartController extends Controller
             'start' => $start,
             'end' => $end,
             'cells' => $cells,
+            'unassigned' => $unassigned,
+            'unassignedRoomTypes' => $unassignedRoomTypes,
         ]);
     }
 }

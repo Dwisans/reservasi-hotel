@@ -226,6 +226,62 @@ class StaffOperationsTest extends TestCase
         $this->actingAs($guest)->get(route('admin.dashboard'))->assertForbidden();
     }
 
+    public function test_tape_chart_menampilkan_booking_belum_dialokasikan(): void
+    {
+        $booking = $this->confirmedBooking([
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+        ]);
+
+        $response = $this->actingAs($this->receptionist)
+            ->get(route('staff.tape-chart', ['start_date' => now()->toDateString()]))
+            ->assertOk();
+
+        $unassigned = $response->viewData('unassigned');
+
+        $this->assertArrayHasKey($this->roomType->id, $unassigned);
+        $this->assertSame($booking->id, $unassigned[$this->roomType->id][now()->toDateString()][0]->id);
+        $response->assertSee('Belum Dialokasikan');
+    }
+
+    public function test_tape_chart_menampilkan_booking_setelah_check_in(): void
+    {
+        $booking = $this->confirmedBooking([
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+        ]);
+
+        $this->bookings->checkIn($booking, $this->room101, [], $this->receptionist->id);
+
+        $response = $this->actingAs($this->receptionist)
+            ->get(route('staff.tape-chart', ['start_date' => now()->toDateString()]))
+            ->assertOk();
+
+        $cells = $response->viewData('cells');
+
+        $this->assertSame($booking->id, $cells[$this->room101->id][now()->toDateString()]->id);
+    }
+
+    public function test_front_desk_bisa_memilih_tanggal_check_in(): void
+    {
+        $booking = $this->confirmedBooking([
+            'check_in_date' => now()->addDays(5)->toDateString(),
+            'check_out_date' => now()->addDays(6)->toDateString(),
+        ]);
+
+        // Default (hari ini) tidak memuat booking tersebut.
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.front-desk.index'))
+            ->assertOk()
+            ->assertViewHas('checkIns', fn ($checkIns) => $checkIns->isEmpty());
+
+        // Memilih tanggal check-in booking menampilkannya.
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.front-desk.index', ['date' => $booking->check_in_date->toDateString()]))
+            ->assertOk()
+            ->assertViewHas('checkIns', fn ($checkIns) => $checkIns->contains('id', $booking->id));
+    }
+
     public function test_bukti_pembayaran_hanya_untuk_staf(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');
