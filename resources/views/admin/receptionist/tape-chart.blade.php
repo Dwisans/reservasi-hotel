@@ -37,6 +37,7 @@
                         <span class="badge" style="background:#cfe2ff;color:#084298">Menginap</span>
                         <span class="badge" style="background:#fff3cd;color:#664d03">Menunggu Bayar</span>
                         <span class="badge" style="background:#cff4fc;color:#055160">Menunggu Verifikasi</span>
+                        <span class="badge badge-soft-warning">Belum Dialokasikan</span>
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -88,6 +89,58 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Booking aktif yang belum punya nomor kamar (menunggu check-in). --}}
+            @if ($unassignedRoomTypes->isNotEmpty())
+                <div class="card card-border mt-3">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <h6 class="mb-0">Belum Dialokasikan</h6>
+                            <span class="fs-8 text-muted">Booking aktif tanpa nomor kamar — proses check-in di Front Desk.</span>
+                        </div>
+                        <a href="{{ route('staff.front-desk.index') }}" class="btn btn-light btn-sm">Buka Front Desk</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive tape-wrap">
+                            <table class="table table-bordered align-middle mb-0 tape-table">
+                                <thead>
+                                    <tr>
+                                        <th class="tape-room-col">Tipe Kamar</th>
+                                        @foreach ($dates as $date)
+                                            <th class="text-center {{ $date->isWeekend() ? 'bg-light' : '' }}">
+                                                <div class="fs-8 text-muted">{{ $date->translatedFormat('D') }}</div>
+                                                <div class="fw-medium">{{ $date->format('d/m') }}</div>
+                                            </th>
+                                        @endforeach
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($unassignedRoomTypes as $type)
+                                        <tr>
+                                            <th class="tape-room-col">
+                                                <div class="fw-medium">{{ $type->name }}</div>
+                                                <div class="fs-8 text-muted">Belum ada kamar</div>
+                                            </th>
+                                            @foreach ($dates as $date)
+                                                @php($bookingsOnDate = $unassigned[$type->id][$date->toDateString()] ?? [])
+                                                <td class="tape-cell p-1 text-center">
+                                                    @if ($bookingsOnDate !== [])
+                                                        <a href="{{ route('staff.front-desk.index', ['date' => $date->toDateString()]) }}"
+                                                            class="badge badge-soft-warning text-decoration-none"
+                                                            title="{{ collect($bookingsOnDate)->map(fn ($item) => $item->customer_name.' · '.$item->booking_code)->implode(' | ') }}">
+                                                            {{ count($bookingsOnDate) }}
+                                                        </a>
+                                                    @endif
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            @endif
         </div>
     </div>
 @endsection

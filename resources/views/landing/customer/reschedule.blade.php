@@ -146,16 +146,26 @@
                                     '<div class="alert alert-info fs-13"><i class="icofont-check-circled me-1"></i>' +
                                     '<strong>' + data.available + '</strong> kamar tersedia.</div>';
 
-                                // Hitung estimasi total (sederhana: kamar × 200rb average + pajak)
-                                var diff = new Date(outDate) - new Date(inDate);
-                                var nights = Math.ceil(diff / (1000 * 60 * 60 * 24));
-                                var estTotal = Math.round(nights * {{ $rooms }} * 300000 * 1.1);
+                                // Harga nyata dari PricingService (endpoint price-quote).
+                                fetch('/api/price-quote?' + new URLSearchParams({
+                                    room_type_id: {{ $roomType->id }},
+                                    check_in_date: inDate,
+                                    check_out_date: outDate,
+                                    rooms: {{ $rooms }}
+                                }).toString())
+                                    .then(function (r) { return r.json(); })
+                                    .then(function (quote) {
+                                        var diffTotal = quote.total - {{ (float) $booking->total_amount }};
 
-                                var diffTotal = estTotal - {{ (int) $booking->total_amount }};
-
-                                document.getElementById('new-total').textContent = 'Rp ' + estTotal.toLocaleString('id-ID');
-                                document.getElementById('price-diff').textContent =
-                                    (diffTotal > 0 ? '+' : '') + 'Rp ' + diffTotal.toLocaleString('id-ID');
+                                        document.getElementById('new-total').textContent =
+                                            'Rp ' + Math.round(quote.total).toLocaleString('id-ID');
+                                        document.getElementById('price-diff').textContent =
+                                            (diffTotal > 0 ? '+' : '') + 'Rp ' + Math.round(diffTotal).toLocaleString('id-ID');
+                                    })
+                                    .catch(function () {
+                                        document.getElementById('new-total').textContent = '—';
+                                        document.getElementById('price-diff').textContent = '—';
+                                    });
                             } else {
                                 document.getElementById('availability-result').innerHTML =
                                     '<div class="alert alert-danger fs-13"><i class="icofont-close-circle me-1"></i>' +

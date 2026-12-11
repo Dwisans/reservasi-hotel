@@ -6,9 +6,18 @@
             <div class="d-flex flex-wrap justify-content-between align-items-end">
                 <div>
                     <h1 class="pg-title">Front Desk</h1>
-                    <p>{{ now()->translatedFormat('l, d F Y') }} · Check-in 14.00 · Check-out 12.00</p>
+                    <p>{{ $date->translatedFormat('l, d F Y') }} · Check-in 14.00 · Check-out 12.00</p>
                 </div>
-                <a href="{{ route('staff.walk-in.create') }}" class="btn btn-primary btn-sm">+ Walk-in</a>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <form method="GET" action="{{ route('staff.front-desk.index') }}" class="d-flex align-items-center gap-2">
+                        <input type="hidden" name="tab" value="{{ $tab }}">
+                        <label for="front-desk-date" class="fs-8 text-muted mb-0">Tanggal</label>
+                        <input type="date" id="front-desk-date" name="date" value="{{ $date->toDateString() }}"
+                            class="form-control form-control-sm" style="width: 150px">
+                        <button type="submit" class="btn btn-light btn-sm">Tampilkan</button>
+                    </form>
+                    <a href="{{ route('staff.walk-in.create') }}" class="btn btn-primary btn-sm">+ Walk-in</a>
+                </div>
             </div>
         </div>
 
@@ -78,7 +87,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="6" class="text-center text-muted py-5">Tidak ada check-in terjadwal hari ini.</td></tr>
+                                        <tr><td colspan="6" class="text-center text-muted py-5">Tidak ada check-in terjadwal pada {{ $date->translatedFormat('d M Y') }}.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>
@@ -122,7 +131,7 @@
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="5" class="text-center text-muted py-5">Tidak ada check-out terjadwal hari ini.</td></tr>
+                                        <tr><td colspan="5" class="text-center text-muted py-5">Tidak ada check-out terjadwal pada {{ $date->translatedFormat('d M Y') }}.</td></tr>
                                     @endforelse
                                 </tbody>
                             </table>

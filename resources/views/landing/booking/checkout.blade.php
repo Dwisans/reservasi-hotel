@@ -154,7 +154,7 @@
                                 <h5 class="mb-3"><span class="id-color">4.</span> Kode Promo</h5>
                                 <div class="d-flex gap-2">
                                     <input type="text" id="voucher_code" name="voucher_code" class="form-control"
-                                        value="{{ old('voucher_code') }}" placeholder="Contoh: STAYCATION10"
+                                        value="{{ old('voucher_code') }}" placeholder="Contoh: NATARU25"
                                         maxlength="50">
                                     <button type="button" id="apply-voucher"
                                         class="btn-main btn-line fx-slide text-nowrap"><span>Terapkan</span></button>
@@ -286,6 +286,14 @@
                 .forEach(function (el) { el.addEventListener('change', compute); });
 
             // Validasi voucher via JSON endpoint (KONTRAK-DATA §9.2).
+            // Path relatif agar tetap benar meski APP_URL berbeda dengan alamat browser.
+            var voucherEndpoint = '{{ route('api.vouchers.validate') }}';
+            try {
+                voucherEndpoint = new URL(voucherEndpoint, window.location.origin).pathname;
+            } catch (e) {
+                voucherEndpoint = '/api/vouchers/validate';
+            }
+
             document.getElementById('apply-voucher').addEventListener('click', function () {
                 var code = document.getElementById('voucher_code').value.trim();
                 var message = document.getElementById('voucher-message');
@@ -305,7 +313,7 @@
                     }
                 });
 
-                fetch('{{ route('api.vouchers.validate') }}', {
+                fetch(voucherEndpoint, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -314,7 +322,12 @@
                     },
                     body: JSON.stringify({ code: code, subtotal: subtotal + addonTotal }),
                 })
-                    .then(function (response) { return response.json(); })
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error('HTTP ' + response.status);
+                        }
+                        return response.json();
+                    })
                     .then(function (data) {
                         if (data.valid) {
                             discount = data.discount;
@@ -327,10 +340,12 @@
                         message.textContent = data.message;
                         compute();
                     })
-                    .catch(function () {
+                    .catch(function (error) {
                         discount = 0;
                         message.className = 'fs-13 mt-2 text-danger';
-                        message.textContent = 'Gagal memvalidasi voucher. Coba lagi.';
+                        message.textContent = error && error.message === 'HTTP 419'
+                            ? 'Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.'
+                            : 'Gagal memvalidasi voucher. Coba lagi.';
                         compute();
                     });
             });
