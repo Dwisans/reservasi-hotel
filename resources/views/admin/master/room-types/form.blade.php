@@ -188,6 +188,21 @@
                                                 class="rounded border" style="width:96px;height:72px;object-fit:cover">
                                         @endforeach
                                     </div>
+                                @elseif ($isEdit)
+                                    @php
+                                        $hotelFolders = ['standard-room', 'deluxe-room', 'family-room', 'suite-room'];
+                                        $fallbackSlug = in_array($roomType->slug, $hotelFolders, true) ? $roomType->slug : 'deluxe-room';
+                                    @endphp
+                                    <div class="fs-8 text-muted mb-2">Foto bawaan hotel yang sedang aktif di katalog:</div>
+                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                        @foreach (['utama', 'balkon', 'mandi', 'masuk'] as $area)
+                                            @if (file_exists(public_path("landing/images/hotel/{$fallbackSlug}/kamar-1-{$area}.webp")))
+                                                <img src="{{ asset("landing/images/hotel/{$fallbackSlug}/kamar-1-{$area}.webp") }}"
+                                                    alt="Foto {{ $roomType->name }} ({{ $area }})"
+                                                    class="rounded border" style="width:96px;height:72px;object-fit:cover">
+                                            @endif
+                                        @endforeach
+                                    </div>
                                 @endif
                                 <label class="form-label" for="images">Unggah foto baru</label>
                                 <input type="file" class="form-control @error('images') is-invalid @enderror"

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
-@extends('landing.layouts.head')
+@include('landing.layouts.head')
 
 <body>
     <div id="wrapper">
@@ -14,20 +14,20 @@
         <!-- header begin -->
         @include('landing.layouts.header')
         <!-- header close -->
-        <!-- content begin -->
 
-        <!-- content close -->
+        <!-- content begin -->
         @yield('content')
+        <!-- content close -->
+
         <!-- footer begin -->
-        @extends('landing.layouts.footer')
+        @include('landing.layouts.footer')
         <!-- footer close -->
     </div>
 
-
-
     <!-- Javascript Files
     ================================================== -->
-    @extends('landing.layouts.scripts')
+    @include('landing.layouts.scripts')
+    @stack('scripts')
 
 </body>
 

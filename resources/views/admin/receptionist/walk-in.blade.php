@@ -1,5 +1,7 @@
 @extends('admin.layouts.app')
 
+@section('title', 'Walk-in Booking — Hotel Nusantara')
+
 @section('content')
     @php
         $methodLabels = [
@@ -11,12 +13,15 @@
 
     <div class="container-xxl">
         <div class="hk-pg-header pt-7">
-            <div class="d-flex flex-wrap justify-content-between align-items-end">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
                 <div>
                     <h1 class="pg-title">Walk-in Booking</h1>
-                    <p>Tamu datang langsung — simpan sekaligus check-in ke kamar fisik.</p>
+                    <p class="mb-0">Tamu datang langsung — simpan pemesanan sekaligus check-in ke kamar fisik.</p>
                 </div>
-                <a href="{{ route('staff.tape-chart') }}" class="btn btn-light btn-sm">Lihat Tape Chart</a>
+                <a href="{{ route('staff.tape-chart') }}" class="btn btn-outline-light text-dark btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="calendar" style="width:14px;height:14px;"></i></span>
+                    Lihat Tape Chart
+                </a>
             </div>
         </div>
 
@@ -40,7 +45,12 @@
                     {{-- Data tamu & menginap --}}
                     <div class="col-xl-7">
                         <div class="card card-border mb-3">
-                            <div class="card-header"><h6 class="mb-0">Data Tamu</h6></div>
+                            <div class="card-header d-flex align-items-center gap-2">
+                                <span class="avatar avatar-xs avatar-soft-primary avatar-rounded">
+                                    <span class="initial-wrap">1</span>
+                                </span>
+                                <h6 class="mb-0">Data Tamu</h6>
+                            </div>
                             <div class="card-body">
                                 <div class="row g-3">
                                     <div class="col-md-6">
@@ -80,7 +90,12 @@
                         </div>
 
                         <div class="card card-border mb-3">
-                            <div class="card-header"><h6 class="mb-0">Kamar &amp; Tanggal</h6></div>
+                            <div class="card-header d-flex align-items-center gap-2">
+                                <span class="avatar avatar-xs avatar-soft-primary avatar-rounded">
+                                    <span class="initial-wrap">2</span>
+                                </span>
+                                <h6 class="mb-0">Kamar &amp; Tanggal</h6>
+                            </div>
                             <div class="card-body">
                                 <div class="row g-3">
                                     <div class="col-md-6">
@@ -136,7 +151,12 @@
                         </div>
 
                         <div class="card card-border">
-                            <div class="card-header"><h6 class="mb-0">Layanan Tambahan</h6></div>
+                            <div class="card-header d-flex align-items-center gap-2">
+                                <span class="avatar avatar-xs avatar-soft-primary avatar-rounded">
+                                    <span class="initial-wrap">3</span>
+                                </span>
+                                <h6 class="mb-0">Layanan Tambahan</h6>
+                            </div>
                             <div class="card-body">
                                 @forelse ($addons as $addon)
                                     <div class="d-flex align-items-center justify-content-between py-2 border-bottom">
@@ -151,7 +171,7 @@
                                                 </span>
                                             </label>
                                         </div>
-                                        <input type="number" class="form-control form-control-sm" style="width:90px"
+                                        <input type="number" class="form-control form-control-sm text-center" style="width:90px"
                                             id="qty{{ $addon->id }}" name="addons[{{ $addon->id }}]" min="1" max="20"
                                             value="{{ old('addons.'.$addon->id, 1) }}" disabled
                                             data-addon-price="{{ (float) $addon->price }}"
@@ -164,71 +184,73 @@
                         </div>
                     </div>
 
-                    {{-- Pembayaran --}}
+                    {{-- Pembayaran (Sticky di layar besar) --}}
                     <div class="col-xl-5">
-                        <div class="card card-border mb-3">
-                            <div class="card-header"><h6 class="mb-0">Ringkasan Biaya</h6></div>
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between fs-7 mb-1">
-                                    <span>Kamar <span data-sum-nights>1</span> malam</span>
-                                    <span data-sum-room>Rp 0</span>
-                                </div>
-                                <div class="d-flex justify-content-between fs-7 mb-1">
-                                    <span>Layanan tambahan</span>
-                                    <span data-sum-addons>Rp 0</span>
-                                </div>
-                                <div class="d-flex justify-content-between fs-7 mb-1">
-                                    <span>Pajak &amp; layanan ({{ (float) config('booking.tax_rate') + (float) config('booking.service_charge_rate') }}%)</span>
-                                    <span data-sum-tax>Rp 0</span>
-                                </div>
-                                <div class="d-flex justify-content-between border-top pt-2 mt-2">
-                                    <span class="fw-medium">Total</span>
-                                    <span class="fw-bold" data-sum-total>Rp 0</span>
-                                </div>
-                                <div class="d-flex justify-content-between fs-7">
-                                    <span>Bayar sekarang</span>
-                                    <span class="fw-medium" data-sum-due>Rp 0</span>
-                                </div>
-                                <div class="fs-8 text-muted mt-2">
-                                    Estimasi memakai tarif dasar; tarif weekend/high season dihitung ulang saat disimpan.
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="card card-border mb-3">
-                            <div class="card-header"><h6 class="mb-0">Pembayaran</h6></div>
-                            <div class="card-body">
-                                <div class="mb-3">
-                                    <label class="form-label" for="payment_scheme">Skema bayar <span class="text-danger">*</span></label>
-                                    <select class="form-select @error('payment_scheme') is-invalid @enderror" id="payment_scheme" name="payment_scheme" required>
-                                        <option value="full" @selected(old('payment_scheme', 'full') === 'full')>Lunas penuh</option>
-                                        <option value="dp_50" @selected(old('payment_scheme') === 'dp_50')>DP 50%</option>
-                                    </select>
-                                    @error('payment_scheme')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label" for="payment_method">Metode bayar <span class="text-danger">*</span></label>
-                                    <select class="form-select @error('payment_method') is-invalid @enderror" id="payment_method" name="payment_method" required>
-                                        @foreach ($methodLabels as $value => $label)
-                                            <option value="{{ $value }}" @selected(old('payment_method', 'cash') === $value)>{{ $label }}</option>
-                                        @endforeach
-                                    </select>
-                                    @error('payment_method')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                </div>
-
-                                <div class="alert alert-light border mb-0 fs-7">
-                                    Total tagihan dihitung otomatis oleh sistem (tarif weekday/weekend, high season, pajak)
-                                    dan muncul pada detail booking setelah disimpan.
+                        <div class="position-sticky" style="top: 85px;">
+                            <div class="card card-border mb-3">
+                                <div class="card-header"><h6 class="mb-0">Ringkasan Biaya</h6></div>
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between fs-7 mb-2">
+                                        <span class="text-muted">Kamar (<span data-sum-nights>1</span> malam)</span>
+                                        <span class="fw-medium" data-sum-room>Rp 0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-7 mb-2">
+                                        <span class="text-muted">Layanan tambahan</span>
+                                        <span class="fw-medium" data-sum-addons>Rp 0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-7 mb-2">
+                                        <span class="text-muted">Pajak &amp; layanan ({{ (float) config('booking.tax_rate') + (float) config('booking.service_charge_rate') }}%)</span>
+                                        <span class="fw-medium" data-sum-tax>Rp 0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-2">
+                                        <span class="fw-medium text-dark">Total</span>
+                                        <span class="fs-4 fw-bold text-primary" data-sum-total>Rp 0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-7 mt-1">
+                                        <span>Bayar sekarang</span>
+                                        <span class="fw-bold text-dark" data-sum-due>Rp 0</span>
+                                    </div>
+                                    <div class="fs-8 text-muted mt-2">
+                                        Estimasi memakai tarif dasar; tarif weekend/high season dihitung ulang saat disimpan.
+                                    </div>
                                 </div>
                             </div>
-                            <div class="card-footer d-flex gap-2">
-                                <button type="submit" class="btn btn-primary flex-1">Simpan &amp; Check-in Langsung</button>
-                                <a href="{{ route('staff.front-desk.index') }}" class="btn btn-light">Batal</a>
-                            </div>
-                        </div>
 
-                        <div class="alert alert-info fs-7">
-                            <strong>Catatan:</strong> walk-in selalu langsung check-in. Pembayaran dicatat sukses di meja resepsionis.
+                            <div class="card card-border mb-3">
+                                <div class="card-header"><h6 class="mb-0">Pembayaran</h6></div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <label class="form-label" for="payment_scheme">Skema bayar <span class="text-danger">*</span></label>
+                                        <select class="form-select @error('payment_scheme') is-invalid @enderror" id="payment_scheme" name="payment_scheme" required>
+                                            <option value="full" @selected(old('payment_scheme', 'full') === 'full')>Lunas penuh</option>
+                                            <option value="dp_50" @selected(old('payment_scheme') === 'dp_50')>DP 50%</option>
+                                        </select>
+                                        @error('payment_scheme')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="payment_method">Metode bayar <span class="text-danger">*</span></label>
+                                        <select class="form-select @error('payment_method') is-invalid @enderror" id="payment_method" name="payment_method" required>
+                                            @foreach ($methodLabels as $value => $label)
+                                                <option value="{{ $value }}" @selected(old('payment_method', 'cash') === $value)>{{ $label }}</option>
+                                            @endforeach
+                                        </select>
+                                        @error('payment_method')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    </div>
+
+                                    <div class="alert alert-light border mb-0 fs-7">
+                                        Total tagihan dihitung otomatis oleh sistem (tarif weekday/weekend, high season, pajak)
+                                        dan muncul pada detail booking setelah disimpan.
+                                    </div>
+                                </div>
+                                <div class="card-footer d-flex gap-2">
+                                    <button type="submit" class="btn btn-primary flex-1">Simpan &amp; Check-in Langsung</button>
+                                    <a href="{{ route('staff.front-desk.index') }}" class="btn btn-light">Batal</a>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info fs-7 mb-0">
+                                <strong>Catatan:</strong> walk-in selalu langsung check-in. Pembayaran dicatat sukses di meja resepsionis.
+                            </div>
                         </div>
                     </div>
                 </div>

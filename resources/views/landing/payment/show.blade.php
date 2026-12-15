@@ -1,8 +1,15 @@
 @extends('landing.layouts.app')
 
+@section('title', 'Pembayaran ' . $booking->booking_code . ' — Hotel Nusantara')
+
 @section('content')
     @php
         $detail = $booking->details->first();
+        $roomType = $detail?->roomType;
+        $hotelFolders = ['standard-room', 'deluxe-room', 'family-room', 'suite-room'];
+        $slug = in_array($roomType?->slug, $hotelFolders, true) ? $roomType->slug : 'deluxe-room';
+        $thumbUrl = asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
+
         $statusLabels = [
             'pending_payment' => ['Menunggu Pembayaran', 'bg-warning text-dark'],
             'waiting_verification' => ['Menunggu Verifikasi', 'bg-info text-dark'],
@@ -26,18 +33,26 @@
 
             <div class="container relative z-2">
                 @if (session('success'))
-                    <div class="alert alert-success">{{ session('success') }}</div>
+                    <div class="alert alert-success fs-14">{{ session('success') }}</div>
                 @endif
                 @if (session('error'))
-                    <div class="alert alert-danger">{{ session('error') }}</div>
+                    <div class="alert alert-danger fs-14">{{ session('error') }}</div>
                 @endif
 
-                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                     <div>
                         <div class="subtitle s2 mb-2">Pembayaran</div>
-                        <h1 class="mb-0">Kode Booking {{ $booking->booking_code }}</h1>
+                        <h1 class="mb-0">Kode Booking <span class="font-monospace id-color">{{ $booking->booking_code }}</span></h1>
                     </div>
-                    <span class="badge {{ $statusClass }} fs-14">{{ $statusLabel }}</span>
+                    <span class="badge {{ $statusClass }} fs-14 px-3 py-2">{{ $statusLabel }}</span>
+                </div>
+
+                {{-- Indikator langkah --}}
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <span class="hn-step-pill is-done"><i class="icofont-check-circled"></i>1. Pilih Kamar</span>
+                    <span class="hn-step-pill is-done"><i class="icofont-check-circled"></i>2. Data &amp; Layanan</span>
+                    <span class="hn-step-pill is-current"><i class="icofont-credit-card"></i>3. Pembayaran</span>
+                    <span class="hn-step-pill"><i class="icofont-ticket"></i>4. E-Voucher</span>
                 </div>
 
                 @if ($isExpired)
@@ -52,55 +67,76 @@
                             {{-- Ringkasan pesanan --}}
                             <div class="bg-white rounded-1 p-4 shadow-soft mb-4">
                                 <h5 class="mb-3">Ringkasan Pesanan</h5>
-                                <div class="row g-3 fs-14">
-                                    <div class="col-sm-6"><span class="text-muted d-block">Tipe kamar</span>
-                                        <strong>{{ $detail?->roomType?->name ?? '-' }}</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Check-in</span>
-                                        <strong>{{ $booking->check_in_date->translatedFormat('d M Y') }}</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Check-out</span>
-                                        <strong>{{ $booking->check_out_date->translatedFormat('d M Y') }}</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Malam</span>
-                                        <strong>{{ $booking->total_nights }} malam</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Tamu</span>
-                                        <strong>{{ $booking->adults }} dewasa</strong></div>
-                                    <div class="col-sm-6"><span class="text-muted d-block">Nama pemesan</span>
-                                        <strong>{{ $booking->customer_name }}</strong></div>
+                                <div class="row g-3 align-items-center mb-3">
+                                    <div class="col-sm-4">
+                                        <img src="{{ $thumbUrl }}" alt="{{ $roomType?->name ?? 'Kamar' }}"
+                                            class="w-100 rounded-1" style="height: 115px; object-fit: cover;">
+                                    </div>
+                                    <div class="col-sm-8">
+                                        <div class="row g-2 fs-14">
+                                            <div class="col-12">
+                                                <span class="text-muted d-block fs-12">Tipe kamar</span>
+                                                <strong class="fs-16 text-dark">{{ $roomType?->name ?? '-' }}</strong>
+                                            </div>
+                                            <div class="col-6">
+                                                <span class="text-muted d-block fs-12">Check-in</span>
+                                                <strong>{{ $booking->check_in_date->translatedFormat('d M Y') }}</strong>
+                                            </div>
+                                            <div class="col-6">
+                                                <span class="text-muted d-block fs-12">Check-out</span>
+                                                <strong>{{ $booking->check_out_date->translatedFormat('d M Y') }}</strong>
+                                            </div>
+                                            <div class="col-6">
+                                                <span class="text-muted d-block fs-12">Durasi &amp; Tamu</span>
+                                                <strong>{{ $booking->total_nights }} malam · {{ $booking->adults }} dewasa</strong>
+                                            </div>
+                                            <div class="col-6">
+                                                <span class="text-muted d-block fs-12">Pemesan</span>
+                                                <strong>{{ $booking->customer_name }}</strong>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <hr>
-
-                                <div class="d-flex justify-content-between fs-14">
-                                    <span>Total pesanan</span>
-                                    <span>Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
-                                </div>
-                                <div class="d-flex justify-content-between fs-14">
-                                    <span>Skema</span>
-                                    <span>{{ $booking->payment_scheme === 'dp_50' ? 'DP 50%' : 'Lunas' }}</span>
-                                </div>
-                                <div class="d-flex justify-content-between border-top pt-2 mt-2">
-                                    <span class="fw-600">Bayar sekarang</span>
-                                    <span class="fw-bold fs-20 id-color">
-                                        Rp {{ number_format($amountDue, 0, ',', '.') }}
-                                    </span>
+                                <div class="border-top pt-3">
+                                    <div class="d-flex justify-content-between fs-14 mb-1">
+                                        <span class="text-muted">Total pesanan</span>
+                                        <span class="fw-600">Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-14 mb-2">
+                                        <span class="text-muted">Skema pembayaran</span>
+                                        <span class="fw-600">{{ $booking->payment_scheme === 'dp_50' ? 'DP 50%' : 'Lunas' }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                                        <span class="fw-600 text-dark">Bayar sekarang</span>
+                                        <span class="fw-bold fs-24 id-color">
+                                            Rp {{ number_format($amountDue, 0, ',', '.') }}
+                                        </span>
+                                    </div>
                                 </div>
                             </div>
 
                             {{-- Metode pembayaran --}}
                             @if ($booking->status === 'pending_payment')
                                 <div class="bg-white rounded-1 p-4 shadow-soft">
-                                    <h5 class="mb-3">Pembayaran</h5>
+                                    <h5 class="mb-3"><i class="icofont-credit-card me-2 id-color"></i>Pembayaran Online</h5>
 
                                     @if ($gatewayError)
-                                        <div class="alert alert-danger border fs-14">
+                                        <div class="alert alert-danger border fs-14 mb-0">
                                             <strong>Gateway belum dikonfigurasi.</strong><br>
                                             {{ $gatewayError }}<br>
                                             Hubungi administrator untuk mengaktifkan pembayaran online.
                                         </div>
                                     @elseif ($gatewayData && $gatewayData->redirect_url)
-                                        <p class="fs-14 text-muted mb-3">
-                                            Nominal: <strong class="text-dark">Rp {{ number_format($amountDue, 0, ',', '.') }}</strong><br>
-                                            Pilih metode pembayaran (Virtual Account, QRIS, E-Wallet) di halaman gateway.
-                                        </p>
+                                        <div class="bg-light rounded-1 p-3 mb-3 fs-14">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="text-muted">Nominal yang harus dibayar</span>
+                                                <strong class="text-dark fs-18">Rp {{ number_format($amountDue, 0, ',', '.') }}</strong>
+                                            </div>
+                                            <div class="fs-13 text-muted mt-1">
+                                                Mendukung Virtual Account, QRIS, dan E-Wallet melalui gateway pembayaran resmi.
+                                            </div>
+                                        </div>
                                         <a href="{{ $gatewayData->redirect_url }}" class="btn-main fx-slide w-100" target="_blank">
                                             <span>Bayar Sekarang</span>
                                         </a>
@@ -114,12 +150,12 @@
                                     @endif
                                 </div>
                             @elseif ($booking->status === 'waiting_verification')
-                                <div class="alert alert-info">
+                                <div class="alert alert-info fs-14">
                                     Bukti pembayaran sudah diterima dan sedang diverifikasi staf. Anda akan menerima
                                     notifikasi setelah pembayaran disetujui.
                                 </div>
                             @else
-                                <div class="alert alert-success">
+                                <div class="alert alert-success fs-14">
                                     Pembayaran berhasil. E-Voucher akan dikirim ke email Anda.
                                     <a href="{{ route('payment.success', $booking->booking_code) }}" class="fw-600">Lihat status</a>.
                                 </div>
@@ -127,12 +163,16 @@
                         </div>
 
                         <div class="col-lg-5">
-                            <div class="position-sticky" style="top: 110px;">
+                            <div class="position-sticky" style="top: 100px;">
                                 <div class="bg-white rounded-1 p-4 shadow-soft">
-                                    <h6 class="text-muted mb-2">Sisa waktu pembayaran</h6>
+                                    <h6 class="text-muted mb-2">
+                                        <i class="icofont-clock-time me-1 id-color"></i>Sisa waktu pembayaran
+                                    </h6>
 
                                     @if ($booking->status === 'pending_payment' && $expiresAt !== null)
-                                        <x-countdown :expires-at="$expiresAt" />
+                                        <div class="my-2">
+                                            <x-countdown :expires-at="$expiresAt" />
+                                        </div>
                                         <p class="fs-13 text-muted mt-2 mb-0">
                                             Selesaikan pembayaran sebelum <strong>{{ $expiresAt->translatedFormat('d M Y, H:i') }}</strong>
                                             WIB agar kuota kamar tidak dilepas.
@@ -144,24 +184,25 @@
 
                                 @if ($payment !== null)
                                     <div class="bg-white rounded-1 p-4 shadow-soft mt-3 fs-14">
-                                        <h6 class="mb-2">Status pembayaran terakhir</h6>
-                                        <div class="d-flex justify-content-between">
-                                            <span>Metode</span>
+                                        <h6 class="mb-3">Status pembayaran terakhir</h6>
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted">Metode</span>
                                             <span class="fw-600">{{ strtoupper($payment->payment_method) }}</span>
                                         </div>
-                                        <div class="d-flex justify-content-between">
-                                            <span>Nominal</span>
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="text-muted">Nominal</span>
                                             <span class="fw-600">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between">
-                                            <span>Status</span>
-                                            <span class="fw-600">{{ ucfirst($payment->status) }}</span>
+                                            <span class="text-muted">Status</span>
+                                            <x-status-badge :status="$payment->status" />
                                         </div>
                                     </div>
                                 @endif
 
                                 <div class="alert alert-light border fs-13 mt-3 mb-0">
-                                    Simpan kode booking <strong>{{ $booking->booking_code }}</strong> untuk melihat
+                                    <i class="icofont-info-circle me-1 id-color"></i>
+                                    Simpan kode booking <strong class="font-monospace">{{ $booking->booking_code }}</strong> untuk melihat
                                     reservasi Anda nanti.
                                 </div>
                             </div>

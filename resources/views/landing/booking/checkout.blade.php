@@ -1,5 +1,7 @@
 @extends('landing.layouts.app')
 
+@section('title', 'Checkout Pemesanan — Hotel Nusantara')
+
 @section('content')
     @php
         $nights = count($priceBreakdown->nights);
@@ -13,6 +15,12 @@
             'per_person' => max(1, $adults),
             'fixed' => 1,
         ];
+        $hotelFolders = ['standard-room', 'deluxe-room', 'family-room', 'suite-room'];
+        $slug = in_array($roomType->slug, $hotelFolders, true) ? $roomType->slug : 'deluxe-room';
+        $primaryImg = $roomType->images->firstWhere('is_primary', true) ?? $roomType->images->first();
+        $thumbUrl = $primaryImg
+            ? asset('storage/' . $primaryImg->image_path)
+            : asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
     @endphp
 
     <main>
@@ -30,8 +38,16 @@
                     </div>
                 </div>
 
+                {{-- Indikator langkah checkout --}}
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <span class="hn-step-pill is-done"><i class="icofont-check-circled"></i>1. Pilih Kamar</span>
+                    <span class="hn-step-pill is-current"><i class="icofont-edit"></i>2. Data &amp; Layanan</span>
+                    <span class="hn-step-pill"><i class="icofont-credit-card"></i>3. Pembayaran</span>
+                    <span class="hn-step-pill"><i class="icofont-ticket"></i>4. E-Voucher</span>
+                </div>
+
                 @if (session('error'))
-                    <div class="alert alert-danger">{{ session('error') }}</div>
+                    <div class="alert alert-danger fs-14">{{ session('error') }}</div>
                 @endif
 
                 <form action="{{ route('booking.store') }}" method="POST" id="checkout-form">
@@ -48,21 +64,38 @@
                             {{-- Langkah 1: ringkasan menginap --}}
                             <div class="bg-white rounded-1 p-4 shadow-soft mb-4">
                                 <h5 class="mb-3"><span class="id-color">1.</span> Ringkasan Menginap</h5>
-                                <div class="row g-3 fs-14">
-                                    <div class="col-sm-6"><span class="text-muted d-block">Tipe kamar</span>
-                                        <strong>{{ $roomType->name }}</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Check-in</span>
-                                        <strong>{{ \Illuminate\Support\Carbon::parse($filters['check_in_date'])->locale('id')->translatedFormat('d M Y') }}</strong>
+                                <div class="row g-3 align-items-center">
+                                    <div class="col-sm-4">
+                                        <img src="{{ $thumbUrl }}" alt="{{ $roomType->name }}"
+                                            class="w-100 rounded-1" style="height: 120px; object-fit: cover;">
                                     </div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Check-out</span>
-                                        <strong>{{ \Illuminate\Support\Carbon::parse($filters['check_out_date'])->locale('id')->translatedFormat('d M Y') }}</strong>
-                                    </div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Malam</span>
-                                        <strong>{{ $nights }} malam</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Kamar</span>
-                                        <strong>{{ $rooms }} kamar</strong></div>
-                                    <div class="col-sm-3"><span class="text-muted d-block">Tamu</span>
-                                        <strong>{{ $adults }} dewasa, {{ (int) ($filters['children'] ?? 0) }} anak</strong>
+                                    <div class="col-sm-8">
+                                        <div class="row g-3 fs-14">
+                                            <div class="col-12">
+                                                <span class="text-muted d-block fs-12">Tipe kamar</span>
+                                                <strong class="fs-16 text-dark">{{ $roomType->name }}</strong>
+                                            </div>
+                                            <div class="col-6 col-sm-6">
+                                                <span class="text-muted d-block fs-12">Check-in</span>
+                                                <strong>{{ \Illuminate\Support\Carbon::parse($filters['check_in_date'])->locale('id')->translatedFormat('d M Y') }}</strong>
+                                            </div>
+                                            <div class="col-6 col-sm-6">
+                                                <span class="text-muted d-block fs-12">Check-out</span>
+                                                <strong>{{ \Illuminate\Support\Carbon::parse($filters['check_out_date'])->locale('id')->translatedFormat('d M Y') }}</strong>
+                                            </div>
+                                            <div class="col-4">
+                                                <span class="text-muted d-block fs-12">Durasi</span>
+                                                <strong>{{ $nights }} malam</strong>
+                                            </div>
+                                            <div class="col-4">
+                                                <span class="text-muted d-block fs-12">Unit</span>
+                                                <strong>{{ $rooms }} kamar</strong>
+                                            </div>
+                                            <div class="col-4">
+                                                <span class="text-muted d-block fs-12">Tamu</span>
+                                                <strong>{{ $adults }} dws, {{ (int) ($filters['children'] ?? 0) }} ank</strong>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -74,7 +107,7 @@
                                 <div class="form-check mb-3">
                                     <input class="form-check-input" type="checkbox" value="1" id="book_for_other"
                                         name="book_for_other" @checked($bookForOther)>
-                                    <label class="form-check-label" for="book_for_other">Pesan untuk orang lain</label>
+                                    <label class="form-check-label fs-14" for="book_for_other">Pesan untuk orang lain</label>
                                 </div>
 
                                 <div class="row g-3">
@@ -127,18 +160,21 @@
                                             default => 'sekali',
                                         };
                                     @endphp
-                                    <div class="d-flex align-items-center justify-content-between border-bottom py-2">
+                                    <div class="d-flex align-items-center justify-content-between border-bottom py-3 gap-3">
                                         <div class="fs-14">
-                                            <strong>{{ $addon->name }}</strong>
-                                            <span class="text-muted d-block">
+                                            <strong class="text-dark">{{ $addon->name }}</strong>
+                                            <span class="text-muted d-block fs-13">
                                                 Rp {{ number_format((float) $addon->price, 0, ',', '.') }} {{ $unitLabel }}
                                             </span>
                                         </div>
-                                        <input type="number" name="addons[{{ $addon->id }}]"
-                                            class="form-control form-control-sm" style="width: 90px;"
-                                            min="0" max="5" value="{{ (int) ($selectedAddons[$addon->id] ?? 0) }}"
-                                            data-addon-price="{{ (float) $addon->price }}"
-                                            data-addon-multiplier="{{ $multiplier }}">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fs-12 text-muted">Jumlah</span>
+                                            <input type="number" name="addons[{{ $addon->id }}]"
+                                                class="form-control form-control-sm text-center" style="width: 82px;"
+                                                min="0" max="5" value="{{ (int) ($selectedAddons[$addon->id] ?? 0) }}"
+                                                data-addon-price="{{ (float) $addon->price }}"
+                                                data-addon-multiplier="{{ $multiplier }}">
+                                        </div>
                                     </div>
                                 @empty
                                     <p class="fs-14 text-muted mb-0">Belum ada layanan tambahan.</p>
@@ -149,8 +185,8 @@
                             <div class="bg-white rounded-1 p-4 shadow-soft mb-4">
                                 <h5 class="mb-3"><span class="id-color">4.</span> Kode Promo</h5>
                                 <div class="d-flex gap-2">
-                                    <input type="text" id="voucher_code" name="voucher_code" class="form-control"
-                                        value="{{ old('voucher_code') }}" placeholder="Contoh: NATARU25"
+                                    <input type="text" id="voucher_code" name="voucher_code" class="form-control text-uppercase"
+                                        value="{{ old('voucher_code') }}" placeholder="Contoh: STAYCATION10 atau NATARU25"
                                         maxlength="50">
                                     <button type="button" id="apply-voucher"
                                         class="btn-main btn-line fx-slide text-nowrap"><span>Terapkan</span></button>
@@ -165,61 +201,75 @@
                             <div class="bg-white rounded-1 p-4 shadow-soft">
                                 <h5 class="mb-3"><span class="id-color">5.</span> Skema Pembayaran</h5>
 
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="radio" name="payment_scheme" id="scheme-dp"
-                                        value="dp_50" @checked($currentScheme === 'dp_50')>
-                                    <label class="form-check-label" for="scheme-dp">
-                                        <strong>DP 50%</strong> — bayar separuh sekarang, sisanya saat check-in.
-                                    </label>
-                                </div>
-                                <div class="form-check">
-                                    <input class="form-check-input" type="radio" name="payment_scheme" id="scheme-full"
-                                        value="full" @checked($currentScheme === 'full')>
-                                    <label class="form-check-label" for="scheme-full">
-                                        <strong>Bayar Lunas</strong> — selesaikan seluruh pembayaran sekarang.
-                                    </label>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="hn-choice-card d-block h-100 mb-0" for="scheme-full">
+                                            <div class="form-check mb-0">
+                                                <input class="form-check-input" type="radio" name="payment_scheme"
+                                                    id="scheme-full" value="full" @checked($currentScheme === 'full')>
+                                                <span class="form-check-label d-block">
+                                                    <strong class="d-block text-dark">Bayar Lunas</strong>
+                                                    <span class="fs-13 text-muted">Selesaikan seluruh pembayaran sekarang dan check-in lebih cepat.</span>
+                                                </span>
+                                            </div>
+                                        </label>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="hn-choice-card d-block h-100 mb-0" for="scheme-dp">
+                                            <div class="form-check mb-0">
+                                                <input class="form-check-input" type="radio" name="payment_scheme"
+                                                    id="scheme-dp" value="dp_50" @checked($currentScheme === 'dp_50')>
+                                                <span class="form-check-label d-block">
+                                                    <strong class="d-block text-dark">DP 50%</strong>
+                                                    <span class="fs-13 text-muted">Bayar separuh sekarang untuk kunci kamar, sisanya saat check-in.</span>
+                                                </span>
+                                            </div>
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
 
                         {{-- Ringkasan biaya sticky --}}
                         <div class="col-lg-4">
-                            <div class="position-sticky" style="top: 110px;">
+                            <div class="position-sticky" style="top: 100px;">
                                 <div class="bg-white rounded-1 p-4 shadow-soft">
-                                    <h5 class="mb-3">Ringkasan Biaya</h5>
+                                    <h5 class="mb-3 pb-2 border-bottom">Ringkasan Biaya</h5>
 
-                                    <div class="d-flex justify-content-between fs-14 mb-1">
-                                        <span>Subtotal kamar</span>
-                                        <span id="sum-subtotal">Rp {{ number_format($priceBreakdown->subtotal, 0, ',', '.') }}</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between fs-14 mb-1">
-                                        <span>Layanan tambahan</span>
-                                        <span id="sum-addons">Rp 0</span>
-                                    </div>
-                                    <div class="d-flex justify-content-between fs-14 mb-1">
-                                        <span>Diskon</span>
-                                        <span id="sum-discount" class="text-success">− Rp 0</span>
+                                    <div class="d-flex justify-content-between fs-14 mb-2">
+                                        <span class="text-muted">Subtotal kamar</span>
+                                        <span id="sum-subtotal" class="fw-600">Rp {{ number_format($priceBreakdown->subtotal, 0, ',', '.') }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between fs-14 mb-2">
-                                        <span>Pajak &amp; layanan</span>
-                                        <span id="sum-tax">Rp {{ number_format($priceBreakdown->taxAmount, 0, ',', '.') }}</span>
+                                        <span class="text-muted">Layanan tambahan</span>
+                                        <span id="sum-addons" class="fw-600">Rp 0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-14 mb-2">
+                                        <span class="text-muted">Diskon</span>
+                                        <span id="sum-discount" class="text-success fw-600">− Rp 0</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-14 mb-3">
+                                        <span class="text-muted">Pajak &amp; layanan</span>
+                                        <span id="sum-tax" class="fw-600">Rp {{ number_format($priceBreakdown->taxAmount, 0, ',', '.') }}</span>
                                     </div>
 
-                                    <div class="d-flex justify-content-between border-top pt-3">
-                                        <span class="fw-600">Total</span>
-                                        <span class="fw-bold fs-20 id-color" id="sum-total">
+                                    <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                                        <span class="fw-600 text-dark">Total</span>
+                                        <span class="fw-bold fs-22 id-color" id="sum-total">
                                             Rp {{ number_format($priceBreakdown->totalAmount, 0, ',', '.') }}
                                         </span>
                                     </div>
-                                    <div class="d-flex justify-content-between fs-14 mt-1">
-                                        <span>Bayar sekarang</span>
-                                        <span class="fw-bold" id="sum-due">
-                                            Rp {{ number_format($priceBreakdown->dpAmount, 0, ',', '.') }}
-                                        </span>
-                                    </div>
-                                    <div class="d-flex justify-content-between fs-14 text-muted">
-                                        <span>Sisa pelunasan</span>
-                                        <span id="sum-remaining">Rp {{ number_format($priceBreakdown->remainingAmount, 0, ',', '.') }}</span>
+                                    <div class="bg-light rounded-1 p-3 mt-3">
+                                        <div class="d-flex justify-content-between fs-14">
+                                            <span class="text-dark">Bayar sekarang</span>
+                                            <span class="fw-bold text-dark" id="sum-due">
+                                                Rp {{ number_format($priceBreakdown->dpAmount, 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                        <div class="d-flex justify-content-between fs-13 text-muted mt-1">
+                                            <span>Sisa pelunasan</span>
+                                            <span id="sum-remaining">Rp {{ number_format($priceBreakdown->remainingAmount, 0, ',', '.') }}</span>
+                                        </div>
                                     </div>
 
                                     <button type="submit" id="submit-booking" class="btn-main fx-slide w-100 mt-3">
@@ -395,4 +445,3 @@
     })();
 </script>
 @endsection
-

@@ -1,5 +1,7 @@
 @extends('admin.layouts.app')
 
+@section('title', 'Verifikasi Pembayaran — Hotel Nusantara')
+
 @section('content')
     @php
         $filters = [
@@ -16,23 +18,23 @@
 
     <div class="container-xxl">
         <div class="hk-pg-header pt-7">
-            <div class="d-flex flex-wrap justify-content-between align-items-end">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
                 <div>
                     <h1 class="pg-title">Verifikasi Pembayaran Cash/Offline</h1>
-                    <p>Pembayaran yang dicatat staf (walk-in, cash di resepsionis). Periksa bukti jika ada, setujui atau tolak.</p>
+                    <p class="mb-0">Pembayaran yang dicatat staf (walk-in, cash di resepsionis). Periksa bukti jika ada, setujui atau tolak.</p>
                 </div>
             </div>
         </div>
 
         <div class="hk-pg-body">
             <div class="card card-border">
-                <div class="card-header">
-                    <ul class="nav nav-tabs card-header-tabs">
+                <div class="card-header pb-0 border-bottom-0">
+                    <ul class="nav nav-line nav-light nav-tabs">
                         @foreach ($filters as $value => $label)
                             <li class="nav-item">
                                 <a class="nav-link {{ ($status ?? '') === $value ? 'active' : '' }}"
                                     href="{{ route('staff.payments.index', array_filter(['status' => $value])) }}">
-                                    {{ $label }}
+                                    <span class="nav-link-text">{{ $label }}</span>
                                 </a>
                             </li>
                         @endforeach
@@ -57,33 +59,49 @@
                             <tbody>
                                 @forelse ($payments as $payment)
                                     <tr>
-                                        <td class="fs-7">{{ $payment->booking?->booking_code ?? '-' }}</td>
+                                        <td class="fs-7 font-monospace text-dark">{{ $payment->booking?->booking_code ?? '-' }}</td>
                                         <td>
-                                            <div class="text-dark fw-medium">{{ $payment->booking?->customer_name ?? '-' }}</div>
-                                            <div class="fs-8 text-muted">{{ $payment->booking?->customer_phone }}</div>
+                                            <div class="media align-items-center">
+                                                <div class="media-head me-2">
+                                                    <div class="avatar avatar-xs avatar-soft-primary avatar-rounded">
+                                                        <span class="initial-wrap">{{ strtoupper(mb_substr($payment->booking?->customer_name ?? 'T', 0, 1)) }}</span>
+                                                    </div>
+                                                </div>
+                                                <div class="media-body">
+                                                    <div class="text-dark fw-medium">{{ $payment->booking?->customer_name ?? '-' }}</div>
+                                                    <div class="fs-8 text-muted">{{ $payment->booking?->customer_phone }}</div>
+                                                </div>
+                                            </div>
                                         </td>
-                                        <td class="fw-medium">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                                        <td class="fw-bold text-dark">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                                         <td class="fs-7">{{ $methodLabels[$payment->payment_method] ?? $payment->payment_method }}</td>
                                         <td class="fs-7">
-                                            <span class="badge {{ $payment->payment_type === 'gateway' ? 'bg-info' : 'bg-secondary' }}">
+                                            <span class="badge {{ $payment->payment_type === 'gateway' ? 'badge-soft-info' : 'badge-soft-secondary' }}">
                                                 {{ $payment->payment_type === 'gateway' ? 'Gateway' : 'Manual' }}
                                             </span>
                                         </td>
-                                        <td class="fs-7">{{ $payment->created_at->translatedFormat('d M Y H:i') }}</td>
+                                        <td class="fs-7 text-muted">{{ $payment->created_at->translatedFormat('d M Y H:i') }}</td>
                                         <td><x-status-badge :status="$payment->status" /></td>
                                         <td class="text-end">
                                             @if ($payment->payment_type === 'manual' && $payment->status === 'pending')
-                                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                                <button type="button" class="btn btn-sm btn-primary"
                                                     data-bs-toggle="modal" data-bs-target="#pay{{ $payment->id }}">
                                                     Tinjau
                                                 </button>
                                             @else
-                                                <span class="text-muted fs-7">Riwayat</span>
+                                                <button type="button" class="btn btn-sm btn-outline-light text-dark"
+                                                    data-bs-toggle="modal" data-bs-target="#pay{{ $payment->id }}">
+                                                    Riwayat
+                                                </button>
                                             @endif
                                         </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="7" class="text-center text-muted py-5">Tidak ada pembayaran manual pada filter ini.</td></tr>
+                                    <tr>
+                                        <td colspan="8" class="text-center text-muted py-5">
+                                            Tidak ada pembayaran manual pada filter ini.
+                                        </td>
+                                    </tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -113,7 +131,7 @@
                         <div>
                             <h5 class="modal-title mb-1">Bukti Pembayaran</h5>
                             <span class="fs-7 text-muted">
-                                {{ $booking?->booking_code }} · {{ $booking?->customer_name }}
+                                <span class="font-monospace">{{ $booking?->booking_code }}</span> · {{ $booking?->customer_name }}
                             </span>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -121,16 +139,22 @@
                     <div class="modal-body">
                         <div class="row g-3 mb-3">
                             <div class="col-md-4">
-                                <div class="fs-8 text-muted">Nominal</div>
-                                <div class="fw-medium">Rp {{ number_format($payment->amount, 0, ',', '.') }}</div>
+                                <div class="border rounded p-3 bg-light">
+                                    <div class="fs-8 text-muted">Nominal</div>
+                                    <div class="fw-bold text-dark">Rp {{ number_format($payment->amount, 0, ',', '.') }}</div>
+                                </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="fs-8 text-muted">Metode</div>
-                                <div class="fw-medium">{{ $methodLabels[$payment->payment_method] ?? $payment->payment_method }}</div>
+                                <div class="border rounded p-3 bg-light">
+                                    <div class="fs-8 text-muted">Metode</div>
+                                    <div class="fw-medium text-dark">{{ $methodLabels[$payment->payment_method] ?? $payment->payment_method }}</div>
+                                </div>
                             </div>
                             <div class="col-md-4">
-                                <div class="fs-8 text-muted">Status</div>
-                                <x-status-badge :status="$payment->status" />
+                                <div class="border rounded p-3 bg-light">
+                                    <div class="fs-8 text-muted">Status</div>
+                                    <x-status-badge :status="$payment->status" />
+                                </div>
                             </div>
                         </div>
 
@@ -162,20 +186,22 @@
                             <hr>
                             <div class="row g-3">
                                 <div class="col-md-6">
-                                    <form action="{{ route('staff.payments.verify', $payment) }}" method="POST">
+                                    <form action="{{ route('staff.payments.verify', $payment) }}" method="POST"
+                                        class="border rounded p-3 h-100">
                                         @csrf
                                         <input type="hidden" name="decision" value="approve">
-                                        <label class="form-label" for="approve-note{{ $payment->id }}">Catatan (opsional)</label>
+                                        <label class="form-label fw-medium" for="approve-note{{ $payment->id }}">Catatan persetujuan (opsional)</label>
                                         <textarea class="form-control mb-2" id="approve-note{{ $payment->id }}" name="notes" rows="2"
                                             placeholder="mis. Dana masuk, nomor referensi cocok"></textarea>
                                         <button type="submit" class="btn btn-success w-100">Setujui Pembayaran</button>
                                     </form>
                                 </div>
                                 <div class="col-md-6">
-                                    <form action="{{ route('staff.payments.verify', $payment) }}" method="POST">
+                                    <form action="{{ route('staff.payments.verify', $payment) }}" method="POST"
+                                        class="border rounded p-3 h-100">
                                         @csrf
                                         <input type="hidden" name="decision" value="reject">
-                                        <label class="form-label" for="reject-note{{ $payment->id }}">Alasan penolakan <span class="text-danger">*</span></label>
+                                        <label class="form-label fw-medium" for="reject-note{{ $payment->id }}">Alasan penolakan <span class="text-danger">*</span></label>
                                         <textarea class="form-control mb-2" id="reject-note{{ $payment->id }}" name="notes" rows="2"
                                             placeholder="mis. Nominal tidak sesuai" required></textarea>
                                         <button type="submit" class="btn btn-outline-danger w-100">Tolak Pembayaran</button>

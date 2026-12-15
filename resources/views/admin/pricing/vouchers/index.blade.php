@@ -51,14 +51,14 @@
                                         </td>
                                         <td>
                                             @if ($voucher->type === 'percent')
-                                                <span class="badge bg-info text-dark">{{ (float) $voucher->value }}%</span>
+                                                <span class="badge badge-soft-info">{{ (float) $voucher->value }}%</span>
                                                 @if ($voucher->max_discount)
                                                     <div class="fs-8 text-muted">
                                                         maks. Rp {{ number_format($voucher->max_discount, 0, ',', '.') }}
                                                     </div>
                                                 @endif
                                             @else
-                                                <span class="badge bg-primary">
+                                                <span class="badge badge-soft-primary">
                                                     Rp {{ number_format($voucher->value, 0, ',', '.') }}
                                                 </span>
                                             @endif
@@ -74,18 +74,21 @@
                                         </td>
                                         <td>
                                             @if (! $voucher->is_active)
-                                                <span class="badge bg-secondary">Nonaktif</span>
+                                                <span class="badge badge-soft-secondary">Nonaktif</span>
                                             @elseif ($isExpired)
-                                                <span class="badge bg-dark">Kedaluwarsa</span>
+                                                <span class="badge badge-soft-dark">Kedaluwarsa</span>
                                             @else
-                                                <span class="badge bg-success">Aktif</span>
+                                                <span class="badge badge-soft-success">Aktif</span>
                                             @endif
                                         </td>
                                         <td class="text-end text-nowrap">
                                             <a href="{{ route('admin.vouchers.edit', $voucher) }}"
                                                 class="btn btn-sm btn-outline-primary">Ubah</a>
                                             <form action="{{ route('admin.vouchers.destroy', $voucher) }}" method="POST"
-                                                class="d-inline" onsubmit="return confirm('Hapus voucher {{ $voucher->code }}?');">
+                                                class="d-inline"
+                                                data-confirm-title="Hapus Voucher?"
+                                                data-confirm="Voucher {{ $voucher->code }} akan dihapus. Lanjutkan?"
+                                                data-confirm-btn="Ya, Hapus">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>

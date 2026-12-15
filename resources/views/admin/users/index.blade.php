@@ -1,5 +1,7 @@
 @extends('admin.layouts.app')
 
+@section('title', 'Pengguna & Role — Hotel Nusantara')
+
 @section('content')
     @php
         $roleLabels = [
@@ -8,9 +10,14 @@
             'housekeeping' => 'Housekeeping',
         ];
         $roleBadges = [
-            'admin' => 'bg-danger',
-            'receptionist' => 'bg-primary',
-            'housekeeping' => 'bg-info text-dark',
+            'admin' => 'badge-soft-danger',
+            'receptionist' => 'badge-soft-primary',
+            'housekeeping' => 'badge-soft-info',
+        ];
+        $avatarColors = [
+            'admin' => 'avatar-soft-danger',
+            'receptionist' => 'avatar-soft-primary',
+            'housekeeping' => 'avatar-soft-info',
         ];
     @endphp
 
@@ -19,15 +26,18 @@
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
                 <div>
                     <h1 class="pg-title">Pengguna &amp; Role</h1>
-                    <p>Akun staf panel: admin, resepsionis, dan housekeeping.</p>
+                    <p class="mb-0">Kelola akun staf panel operasional: admin, resepsionis, dan housekeeping.</p>
                 </div>
-                <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-sm">Tambah Pengguna</a>
+                <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="user-plus" style="width:14px;height:14px;"></i></span>
+                    Tambah Pengguna
+                </a>
             </div>
         </div>
 
         <div class="hk-pg-body">
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Pengguna</h6>
                     <form action="{{ route('admin.users.index') }}" method="GET" class="d-flex flex-wrap gap-2">
                         <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control form-control-sm"
@@ -61,25 +71,34 @@
                                 @forelse ($users as $user)
                                     <tr>
                                         <td>
-                                            <div class="fw-medium text-dark">
-                                                {{ $user->name }}
-                                                @if ($user->id === auth()->id())
-                                                    <span class="badge bg-light text-dark border ms-1">Anda</span>
-                                                @endif
+                                            <div class="media align-items-center">
+                                                <div class="media-head me-2">
+                                                    <div class="avatar avatar-xs {{ $avatarColors[$user->role] ?? 'avatar-soft-secondary' }} avatar-rounded">
+                                                        <span class="initial-wrap">{{ strtoupper(mb_substr($user->name, 0, 2)) }}</span>
+                                                    </div>
+                                                </div>
+                                                <div class="media-body">
+                                                    <div class="fw-medium text-dark">
+                                                        {{ $user->name }}
+                                                        @if ($user->id === auth()->id())
+                                                            <span class="badge badge-soft-secondary ms-1">Anda</span>
+                                                        @endif
+                                                    </div>
+                                                    <div class="fs-8 text-muted">{{ $user->email }}</div>
+                                                </div>
                                             </div>
-                                            <div class="fs-8 text-muted">{{ $user->email }}</div>
                                         </td>
                                         <td class="fs-7">{{ $user->phone ?: '—' }}</td>
                                         <td>
-                                            <span class="badge {{ $roleBadges[$user->role] ?? 'bg-secondary' }}">
+                                            <span class="badge {{ $roleBadges[$user->role] ?? 'badge-soft-secondary' }}">
                                                 {{ $roleLabels[$user->role] ?? $user->role }}
                                             </span>
                                         </td>
                                         <td>
                                             @if ($user->is_active)
-                                                <span class="badge bg-success">Aktif</span>
+                                                <span class="badge badge-soft-success">Aktif</span>
                                             @else
-                                                <span class="badge bg-secondary">Nonaktif</span>
+                                                <span class="badge badge-soft-secondary">Nonaktif</span>
                                             @endif
                                         </td>
                                         <td class="text-end text-nowrap">
@@ -87,7 +106,10 @@
                                                 class="btn btn-sm btn-outline-primary">Ubah</a>
                                             @if ($user->id !== auth()->id())
                                                 <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
-                                                    class="d-inline" onsubmit="return confirm('Hapus pengguna {{ $user->name }}?');">
+                                                    class="d-inline"
+                                                    data-confirm-title="Hapus Akun Pengguna?"
+                                                    data-confirm="Pengguna {{ $user->name }} tidak akan bisa masuk ke panel lagi. Lanjutkan?"
+                                                    data-confirm-btn="Ya, Hapus">
                                                     @csrf
                                                     @method('DELETE')
                                                     <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
