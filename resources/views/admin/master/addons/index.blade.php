@@ -56,16 +56,19 @@
                                         <td>{{ $unitLabels[$addon->unit_type] ?? $addon->unit_type }}</td>
                                         <td>
                                             @if ($addon->is_active)
-                                                <span class="badge bg-success">Aktif</span>
+                                                <span class="badge badge-soft-success">Aktif</span>
                                             @else
-                                                <span class="badge bg-secondary">Nonaktif</span>
+                                                <span class="badge badge-soft-secondary">Nonaktif</span>
                                             @endif
                                         </td>
                                         <td class="text-end text-nowrap">
                                             <a href="{{ route('admin.addons.edit', $addon) }}"
                                                 class="btn btn-sm btn-outline-primary">Ubah</a>
                                             <form action="{{ route('admin.addons.destroy', $addon) }}" method="POST"
-                                                class="d-inline" onsubmit="return confirm('Hapus layanan {{ $addon->name }}?');">
+                                                class="d-inline"
+                                                data-confirm-title="Hapus Layanan Tambahan?"
+                                                data-confirm="Layanan {{ $addon->name }} akan dihapus dari daftar. Lanjutkan?"
+                                                data-confirm-btn="Ya, Hapus">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>

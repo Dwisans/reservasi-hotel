@@ -9,8 +9,14 @@
     <!-- Brand -->
     <div class="menu-header">
         <span>
-            <a class="navbar-brand" href="{{ route('admin.dashboard') }}">
-                <span class="fs-5 fw-bold text-dark">Hotel&nbsp;Nusantara</span>
+            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('admin.dashboard') }}">
+                <span class="avatar avatar-icon avatar-xs avatar-primary avatar-rounded">
+                    <span class="initial-wrap"><i class="bi bi-building"></i></span>
+                </span>
+                <span class="lh-1">
+                    <span class="d-block fs-6 fw-bold text-dark">Hotel&nbsp;Nusantara</span>
+                    <small class="fs-8 text-muted fw-normal">Panel Operasional</small>
+                </span>
             </a>
             <button class="btn btn-icon btn-rounded btn-flush-dark flush-soft-hover navbar-toggle">
                 <span class="icon">
@@ -54,8 +60,21 @@
             @if ($isAdmin || $isReceptionist)
                 <div class="menu-gap"></div>
                 <div class="menu-group">
-                    <div class="nav-header"><span>Operasional</span></div>
+                    <div class="nav-header"><span>Operasional Resepsionis</span></div>
                     <ul class="navbar-nav flex-column">
+                        <li class="nav-item {{ request()->routeIs('staff.front-desk.*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('staff.front-desk.index') }}">
+                                <span class="nav-icon-wrap"><span class="svg-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-door-enter" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M13 12v.01" />
+                                        <path d="M3 21h18" />
+                                        <path d="M5 21v-16a2 2 0 0 1 2 -2h6m4 0h2a2 2 0 0 1 2 2v16" />
+                                        <path d="M17 13h4m-2 -2l2 2l-2 2" />
+                                    </svg>
+                                </span></span>
+                                <span class="nav-link-text">Front Desk</span>
+                            </a>
+                        </li>
                         <li class="nav-item {{ request()->routeIs('staff.tape-chart') ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('staff.tape-chart') }}">
                                 <span class="nav-icon-wrap"><span class="svg-icon">
@@ -78,19 +97,6 @@
                                     </svg>
                                 </span></span>
                                 <span class="nav-link-text">Walk-in Booking</span>
-                            </a>
-                        </li>
-                        <li class="nav-item {{ request()->routeIs('staff.front-desk.*') ? 'active' : '' }}">
-                            <a class="nav-link" href="{{ route('staff.front-desk.index') }}">
-                                <span class="nav-icon-wrap"><span class="svg-icon">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-door-enter" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M13 12v.01" />
-                                        <path d="M3 21h18" />
-                                        <path d="M5 21v-16a2 2 0 0 1 2 -2h6m4 0h2a2 2 0 0 1 2 2v16" />
-                                        <path d="M17 13h4m-2 -2l2 2l-2 2" />
-                                    </svg>
-                                </span></span>
-                                <span class="nav-link-text">Front Desk</span>
                             </a>
                         </li>
                         <li class="nav-item {{ request()->routeIs('staff.payments.*') ? 'active' : '' }}">
@@ -132,7 +138,7 @@
             @if ($isAdmin)
                 <div class="menu-gap"></div>
                 <div class="menu-group">
-                    <div class="nav-header"><span>Admin</span></div>
+                    <div class="nav-header"><span>Manajemen Admin</span></div>
                     <ul class="navbar-nav flex-column">
                         <li class="nav-item {{ request()->routeIs('admin.room-types.*', 'admin.rooms.*', 'admin.amenities.*', 'admin.addons.*') ? 'active' : '' }}">
                             <a class="nav-link" href="{{ route('admin.room-types.index') }}">
@@ -184,6 +190,17 @@
                     </ul>
                 </div>
             @endif
+
+            {{-- Callout jam operasional khas Jampack --}}
+            <div class="callout card card-flush bg-primary-light-5 text-center mt-5 w-220p mx-auto">
+                <div class="card-body py-3">
+                    <div class="fs-7 fw-bold text-dark mb-1">Jam Operasional</div>
+                    <p class="fs-8 text-muted mb-2">Check-in 14.00 · Check-out 12.00 WIB</p>
+                    <a href="{{ route('home') }}" target="_blank" class="btn btn-sm btn-primary btn-block">
+                        Lihat Katalog Publik
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 </div>

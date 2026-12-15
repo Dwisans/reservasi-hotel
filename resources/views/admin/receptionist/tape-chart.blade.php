@@ -1,9 +1,12 @@
 @extends('admin.layouts.app')
 
+@section('title', 'Tape Chart — Hotel Nusantara')
+
 @section('content')
     @php
         $prev = $start->copy()->subDays(7)->toDateString();
         $next = $start->copy()->addDays(7)->toDateString();
+        $todayStr = now()->toDateString();
         $cellStyle = [
             'confirmed' => 'background:#d1e7dd;color:#0f5132',
             'checked_in' => 'background:#cfe2ff;color:#084298',
@@ -15,24 +18,33 @@
 
     <div class="container-xxl">
         <div class="hk-pg-header pt-7">
-            <div class="d-flex flex-wrap justify-content-between align-items-end">
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
                 <div>
                     <h1 class="pg-title">Tape Chart</h1>
-                    <p>Kalender okupansi unit kamar · {{ $start->translatedFormat('d M') }} – {{ $end->copy()->subDay()->translatedFormat('d M Y') }}</p>
+                    <p class="mb-0">
+                        Kalender okupansi unit kamar · {{ $start->translatedFormat('d M') }} &ndash; {{ $end->copy()->subDay()->translatedFormat('d M Y') }}
+                    </p>
                 </div>
-                <div class="d-flex gap-2">
-                    <a href="{{ route('staff.tape-chart', ['start_date' => $prev]) }}" class="btn btn-outline-light btn-sm">&larr; Sebelumnya</a>
-                    <a href="{{ route('staff.tape-chart') }}" class="btn btn-light btn-sm">Hari Ini</a>
-                    <a href="{{ route('staff.tape-chart', ['start_date' => $next]) }}" class="btn btn-outline-light btn-sm">Berikutnya &rarr;</a>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <form method="GET" action="{{ route('staff.tape-chart') }}" class="d-flex align-items-center gap-1">
+                        <input type="date" name="start_date" value="{{ $start->toDateString() }}"
+                            class="form-control form-control-sm" style="width: 145px;" aria-label="Mulai tanggal">
+                        <button type="submit" class="btn btn-light btn-sm">Lompat</button>
+                    </form>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="{{ route('staff.tape-chart', ['start_date' => $prev]) }}" class="btn btn-outline-light text-dark">&larr; 7 Hari</a>
+                        <a href="{{ route('staff.tape-chart') }}" class="btn btn-light">Hari Ini</a>
+                        <a href="{{ route('staff.tape-chart', ['start_date' => $next]) }}" class="btn btn-outline-light text-dark">7 Hari &rarr;</a>
+                    </div>
                 </div>
             </div>
         </div>
 
         <div class="hk-pg-body">
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Matriks Kamar</h6>
-                    <div class="d-flex flex-wrap gap-2 fs-7">
+                    <div class="d-flex flex-wrap gap-2 fs-8">
                         <span class="badge" style="background:#d1e7dd;color:#0f5132">Terkonfirmasi</span>
                         <span class="badge" style="background:#cfe2ff;color:#084298">Menginap</span>
                         <span class="badge" style="background:#fff3cd;color:#664d03">Menunggu Bayar</span>
@@ -47,9 +59,14 @@
                                 <tr>
                                     <th class="tape-room-col">Kamar</th>
                                     @foreach ($dates as $date)
-                                        <th class="text-center {{ $date->isWeekend() ? 'bg-light' : '' }}">
-                                            <div class="fs-8 text-muted">{{ $date->translatedFormat('D') }}</div>
-                                            <div class="fw-medium">{{ $date->format('d/m') }}</div>
+                                        @php
+                                            $isToday = $date->toDateString() === $todayStr;
+                                        @endphp
+                                        <th class="text-center {{ $isToday ? 'bg-primary-light-5 text-primary' : ($date->isWeekend() ? 'bg-light' : '') }}">
+                                            <div class="fs-8 {{ $isToday ? 'text-primary fw-bold' : 'text-muted' }}">
+                                                {{ $date->translatedFormat('D') }}
+                                            </div>
+                                            <div class="fw-bold">{{ $date->format('d/m') }}</div>
                                         </th>
                                     @endforeach
                                 </tr>
@@ -58,22 +75,28 @@
                                 @forelse ($rooms as $room)
                                     <tr>
                                         <th class="tape-room-col">
-                                            <div class="fw-medium">{{ $room->room_number }}</div>
-                                            <div class="fs-8 text-muted">Lantai {{ $room->floor }} · {{ $room->roomType?->name }}</div>
+                                            <div class="d-flex justify-content-between align-items-center gap-1">
+                                                <span class="fw-bold text-dark">{{ $room->room_number }}</span>
+                                                <span class="fs-8 text-muted">Lt.{{ $room->floor }}</span>
+                                            </div>
+                                            <div class="fs-8 text-muted text-truncate">{{ $room->roomType?->name }}</div>
                                         </th>
                                         @foreach ($dates as $date)
                                             @php
                                                 $booking = $cells[$room->id][$date->toDateString()] ?? null;
                                                 $provisionals = $provisionalCells[$room->room_type_id][$date->toDateString()] ?? [];
+                                                $isToday = $date->toDateString() === $todayStr;
                                             @endphp
-                                            <td class="tape-cell p-1">
+                                            <td class="tape-cell p-1 {{ $isToday ? 'bg-primary-light-5' : '' }}">
                                                 @if ($booking)
-                                                    <div class="rounded text-truncate px-1 py-1" style="{{ $cellStyle[$booking->status] ?? 'background:#f1f3f5' }};font-size:11px"
+                                                    <div class="rounded text-truncate px-1 py-1 fw-medium"
+                                                        style="{{ $cellStyle[$booking->status] ?? 'background:#f1f3f5' }};font-size:11px"
                                                         title="{{ $booking->customer_name }} · {{ $booking->booking_code }}">
                                                         {{ \Illuminate\Support\Str::limit($booking->customer_name, 14) }}
                                                     </div>
                                                 @elseif (count($provisionals) > 0)
-                                                    <div class="rounded text-truncate px-1 py-1 border border-dashed" style="border-style:dashed!important;border-color:#ffc107!important;background:#fff9e6;color:#664d03;font-size:11px"
+                                                    <div class="rounded text-truncate px-1 py-1 border border-dashed"
+                                                        style="border-style:dashed!important;border-color:#ffc107!important;background:#fff9e6;color:#664d03;font-size:11px"
                                                         title="{{ count($provisionals) }} booking belum dialokasikan">
                                                         {{ count($provisionals) }} Provis.
                                                     </div>
@@ -84,7 +107,8 @@
                                                             'check_in_date' => $date->toDateString(),
                                                             'check_out_date' => $date->copy()->addDay()->toDateString(),
                                                         ]) }}"
-                                                        class="d-block text-center text-muted text-decoration-none" title="Walk-in kamar ini">&plus;</a>
+                                                        class="tape-add-link d-block text-center text-muted text-decoration-none rounded"
+                                                        title="Walk-in kamar {{ $room->room_number }} ({{ $date->format('d/m') }})">&plus;</a>
                                                 @else
                                                     <span class="d-block text-center text-muted" title="Kamar sedang diperbaiki">&mdash;</span>
                                                 @endif
@@ -92,7 +116,11 @@
                                         @endforeach
                                     </tr>
                                 @empty
-                                    <tr><td colspan="{{ $dates->count() + 1 }}" class="text-center text-muted py-4">Belum ada unit kamar.</td></tr>
+                                    <tr>
+                                        <td colspan="{{ $dates->count() + 1 }}" class="text-center text-muted py-4">
+                                            Belum ada unit kamar.
+                                        </td>
+                                    </tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -103,12 +131,12 @@
             {{-- Booking aktif yang belum punya nomor kamar (menunggu check-in). --}}
             @if ($unassignedRoomTypes->isNotEmpty())
                 <div class="card card-border mt-3">
-                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="card-header card-header-action flex-wrap gap-2">
                         <div>
                             <h6 class="mb-0">Belum Dialokasikan</h6>
                             <span class="fs-8 text-muted">Booking aktif tanpa nomor kamar — proses check-in di Front Desk.</span>
                         </div>
-                        <a href="{{ route('staff.front-desk.index') }}" class="btn btn-light btn-sm">Buka Front Desk</a>
+                        <a href="{{ route('staff.front-desk.index') }}" class="btn btn-primary btn-sm">Buka Front Desk</a>
                     </div>
                     <div class="card-body p-0">
                         <div class="table-responsive tape-wrap">
@@ -128,11 +156,13 @@
                                     @foreach ($unassignedRoomTypes as $type)
                                         <tr>
                                             <th class="tape-room-col">
-                                                <div class="fw-medium">{{ $type->name }}</div>
+                                                <div class="fw-medium text-dark">{{ $type->name }}</div>
                                                 <div class="fs-8 text-muted">Belum ada kamar</div>
                                             </th>
                                             @foreach ($dates as $date)
-                                                @php($bookingsOnDate = $unassigned[$type->id][$date->toDateString()] ?? [])
+                                                @php
+                                                    $bookingsOnDate = $unassigned[$type->id][$date->toDateString()] ?? [];
+                                                @endphp
                                                 <td class="tape-cell p-1 text-center">
                                                     @if ($bookingsOnDate !== [])
                                                         <a href="{{ route('staff.front-desk.index', ['date' => $date->toDateString()]) }}"
@@ -158,9 +188,11 @@
 @push('styles')
     <style>
         .tape-wrap { overflow-x: auto; }
-        .tape-table { min-width: 900px; }
-        .tape-room-col { position: sticky; left: 0; background: #fff; z-index: 2; min-width: 120px; }
-        .tape-cell { min-width: 72px; height: 44px; }
+        .tape-table { min-width: 920px; }
+        .tape-room-col { position: sticky; left: 0; background: #fff; z-index: 2; min-width: 145px; }
+        .tape-cell { min-width: 74px; height: 46px; }
         thead .tape-room-col { z-index: 3; }
+        .tape-add-link { line-height: 30px; transition: background-color .15s ease, color .15s ease; }
+        .tape-add-link:hover { background: rgba(0, 125, 136, 0.12); color: #007D88 !important; font-weight: 700; }
     </style>
 @endpush

@@ -1,18 +1,26 @@
-<ul class="nav nav-tabs mb-3">
+<ul class="nav nav-line nav-light nav-tabs mb-4">
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.room-types.*') ? 'active' : '' }}"
-            href="{{ route('admin.room-types.index') }}">Tipe Kamar</a>
+            href="{{ route('admin.room-types.index') }}">
+            <span class="nav-link-text">Tipe Kamar</span>
+        </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.rooms.*') ? 'active' : '' }}"
-            href="{{ route('admin.rooms.index') }}">Kamar</a>
+            href="{{ route('admin.rooms.index') }}">
+            <span class="nav-link-text">Kamar</span>
+        </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.amenities.*') ? 'active' : '' }}"
-            href="{{ route('admin.amenities.index') }}">Fasilitas</a>
+            href="{{ route('admin.amenities.index') }}">
+            <span class="nav-link-text">Fasilitas</span>
+        </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.addons.*') ? 'active' : '' }}"
-            href="{{ route('admin.addons.index') }}">Layanan Tambahan</a>
+            href="{{ route('admin.addons.index') }}">
+            <span class="nav-link-text">Layanan Tambahan</span>
+        </a>
     </li>
 </ul>

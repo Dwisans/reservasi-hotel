@@ -43,13 +43,25 @@
                                 @forelse ($amenities as $amenity)
                                     <tr>
                                         <td class="fw-medium text-dark">{{ $amenity->name }}</td>
-                                        <td class="fs-7 text-muted">{{ $amenity->icon ?: '—' }}</td>
-                                        <td class="text-center">{{ $amenity->room_types_count }} tipe kamar</td>
+                                        <td class="fs-7 text-muted">
+                                            @if ($amenity->icon)
+                                                <span class="badge badge-soft-primary me-1"><i class="{{ $amenity->icon }}"></i></span>
+                                                <span class="font-monospace fs-8">{{ $amenity->icon }}</span>
+                                            @else
+                                                &mdash;
+                                            @endif
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge badge-soft-secondary">{{ $amenity->room_types_count }} tipe kamar</span>
+                                        </td>
                                         <td class="text-end text-nowrap">
                                             <a href="{{ route('admin.amenities.edit', $amenity) }}"
                                                 class="btn btn-sm btn-outline-primary">Ubah</a>
                                             <form action="{{ route('admin.amenities.destroy', $amenity) }}" method="POST"
-                                                class="d-inline" onsubmit="return confirm('Hapus fasilitas {{ $amenity->name }}?');">
+                                                class="d-inline"
+                                                data-confirm-title="Hapus Fasilitas?"
+                                                data-confirm="Fasilitas {{ $amenity->name }} akan dihapus dari daftar. Lanjutkan?"
+                                                data-confirm-btn="Ya, Hapus">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>

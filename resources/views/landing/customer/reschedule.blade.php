@@ -1,5 +1,7 @@
 @extends('landing.layouts.app')
 
+@section('title', 'Reschedule Reservasi — Hotel Nusantara')
+
 @section('content')
     <main>
         <section class="relative pt-100 pb-50">
@@ -8,29 +10,40 @@
             <div class="container relative z-2">
                 <div class="row justify-content-center">
                     <div class="col-lg-7">
-                        <div class="mb-4">
-                            <div class="subtitle s2 mb-2">Dasbor Tamu</div>
-                            <h1 class="mb-0">Reschedule Reservasi</h1>
+                        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+                            <div>
+                                <div class="subtitle s2 mb-2">Dasbor Tamu</div>
+                                <h1 class="mb-0">Reschedule Reservasi</h1>
+                            </div>
+                            <a href="{{ route('my.bookings.show', $booking->booking_code) }}"
+                                class="btn-main btn-line fx-slide">
+                                <span>&larr; Kembali</span>
+                            </a>
                         </div>
 
                         @if (session('success'))
-                            <div class="alert alert-success">{{ session('success') }}</div>
+                            <div class="alert alert-success fs-14">{{ session('success') }}</div>
                         @endif
                         @if (session('error'))
-                            <div class="alert alert-danger">{{ session('error') }}</div>
+                            <div class="alert alert-danger fs-14">{{ session('error') }}</div>
                         @endif
 
                         <div class="bg-white rounded-1 p-4 shadow-soft">
-                            <div class="mb-4 p-3 border rounded-1">
-                                <h6 class="mb-2">Pemesanan Saat Ini</h6>
+                            <div class="mb-4 p-3 border rounded-1 bg-light">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h6 class="mb-0">Pemesanan Saat Ini</h6>
+                                    <span class="badge bg-white text-dark border font-monospace">{{ $booking->booking_code }}</span>
+                                </div>
                                 <div class="fs-14">
-                                    <strong>{{ $roomType->name }}</strong><br>
+                                    <strong class="text-dark">{{ $roomType->name }}</strong><br>
+                                    <i class="icofont-calendar me-1 id-color"></i>
                                     {{ $booking->check_in_date->translatedFormat('d M Y') }} –
-                                    {{ $booking->check_out_date->translatedFormat('d M Y') }}<br>
-                                    <span class="text-muted">{{ $booking->total_nights }} malam · {{ $rooms }} kamar</span>
+                                    {{ $booking->check_out_date->translatedFormat('d M Y') }}
+                                    <span class="text-muted">({{ $booking->total_nights }} malam · {{ $rooms }} kamar)</span>
                                 </div>
                                 <div class="text-muted fs-13 mt-2">
-                                    Deadline reschedule: {{ $rescheduleDeadline->translatedFormat('d M Y H:i') }}
+                                    <i class="icofont-clock-time me-1 id-color"></i>
+                                    Deadline reschedule: <strong>{{ $rescheduleDeadline->translatedFormat('d M Y H:i') }}</strong>
                                 </div>
                             </div>
 
@@ -38,7 +51,7 @@
                                 @csrf
 
                                 <div class="mb-4">
-                                    <label class="fw-600 fs-14 mb-2 d-block">Pilih tanggal baru</label>
+                                    <label class="fw-600 fs-14 mb-2 d-block">Pilih Tanggal Baru</label>
                                     <div class="row g-3">
                                         <div class="col-md-6">
                                             <label for="new_check_in_date" class="fw-600 fs-14 mb-1 d-block">
@@ -63,8 +76,9 @@
                                             @enderror
                                         </div>
                                     </div>
-                                    <div class="fs-13 text-muted mt-1">
-                                        Max 1 kali reschedule. Harus ≥ H-3 dari check-in.
+                                    <div class="fs-13 text-muted mt-2">
+                                        <i class="icofont-info-circle me-1 id-color"></i>
+                                        Maksimal 1 kali reschedule dan harus ≥ H-3 dari tanggal check-in.
                                     </div>
                                 </div>
 
@@ -110,8 +124,23 @@
             var now = Date.now();
 
             if (now > deadline) {
-                alert('Batas waktu reschedule sudah lewat.');
-                window.location.href = '{{ route("my.bookings.show", $booking->booking_code) }}';
+                document.addEventListener('DOMContentLoaded', function () {
+                    var backUrl = '{{ route("my.bookings.show", $booking->booking_code) }}';
+                    if (typeof Swal !== 'undefined') {
+                        Swal.fire({
+                            title: 'Batas Waktu Reschedule Habis',
+                            text: 'Pengajuan reschedule untuk reservasi ini sudah melewati batas H-3.',
+                            icon: 'warning',
+                            confirmButtonColor: '#068DA0',
+                            confirmButtonText: 'Kembali ke Detail',
+                            allowOutsideClick: false,
+                        }).then(function () {
+                            window.location.href = backUrl;
+                        });
+                    } else {
+                        window.location.href = backUrl;
+                    }
+                });
                 return;
             }
 
@@ -139,8 +168,8 @@
                     fetch('/api/availability?' + params.toString())
                         .then(function (r) { return r.json(); })
                         .then(function (data) {
+                            document.getElementById('availability-result').style.display = 'block';
                             if (data.available > 0) {
-                                document.getElementById('availability-result').style.display = 'block';
                                 document.getElementById('availability-result').innerHTML =
                                     '<div class="alert alert-info fs-13"><i class="icofont-check-circled me-1"></i>' +
                                     '<strong>' + data.available + '</strong> kamar tersedia.</div>';
@@ -172,6 +201,7 @@
                             }
                         })
                         .catch(function () {
+                            document.getElementById('availability-result').style.display = 'block';
                             document.getElementById('availability-result').innerHTML =
                                 '<div class="alert alert-warning fs-13">Gagal memeriksa ketersediaan.</div>';
                         });

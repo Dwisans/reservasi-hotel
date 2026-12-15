@@ -1,8 +1,14 @@
 @extends('landing.layouts.app')
 
+@section('title', 'Pesanan Diterima — Hotel Nusantara')
+
 @section('content')
     @php
         $detail = $booking->details->first();
+        $roomType = $detail?->roomType;
+        $hotelFolders = ['standard-room', 'deluxe-room', 'family-room', 'suite-room'];
+        $slug = in_array($roomType?->slug, $hotelFolders, true) ? $roomType->slug : 'deluxe-room';
+        $thumbUrl = asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
         $isConfirmed = in_array($booking->status, ['confirmed', 'checked_in', 'checked_out'], true);
     @endphp
 
@@ -13,32 +19,46 @@
             <div class="container relative z-2">
                 <div class="row justify-content-center">
                     <div class="col-lg-8">
-                        <div class="bg-white rounded-1 p-40 shadow-soft text-center">
-                            <i class="icofont-check-circled fs-48 text-success d-block mb-3"></i>
+                        <div class="bg-white rounded-1 p-4 p-md-5 shadow-soft text-center">
+                            <span class="circle bg-success bg-opacity-10 d-inline-flex align-items-center justify-content-center mb-3"
+                                style="width: 78px; height: 78px;">
+                                <i class="icofont-check-circled fs-40 text-success"></i>
+                            </span>
                             <h1 class="mb-2">{{ $isConfirmed ? 'Pembayaran Berhasil' : 'Pesanan Diterima' }}</h1>
                             <p class="text-muted mb-4">
-                                Kode booking <strong class="text-dark">{{ $booking->booking_code }}</strong>
+                                Kode booking
+                                <strong class="text-dark font-monospace fs-18">{{ $booking->booking_code }}</strong>
                             </p>
 
-                            <div class="text-start border rounded-1 p-3 fs-14 mb-4">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="text-muted">Tipe kamar</span>
-                                    <span class="fw-600">{{ $detail?->roomType?->name ?? '-' }}</span>
-                                </div>
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="text-muted">Tanggal</span>
-                                    <span class="fw-600">
-                                        {{ $booking->check_in_date->translatedFormat('d M Y') }} –
-                                        {{ $booking->check_out_date->translatedFormat('d M Y') }}
-                                    </span>
-                                </div>
-                                <div class="d-flex justify-content-between mb-1">
-                                    <span class="text-muted">Tamu</span>
-                                    <span class="fw-600">{{ $booking->adults }} dewasa</span>
-                                </div>
-                                <div class="d-flex justify-content-between">
-                                    <span class="text-muted">Total</span>
-                                    <span class="fw-bold id-color">Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
+                            <div class="text-start border rounded-1 p-3 p-md-4 fs-14 mb-4 bg-light">
+                                <div class="row g-3 align-items-center">
+                                    <div class="col-sm-4">
+                                        <img src="{{ $thumbUrl }}" alt="{{ $roomType?->name ?? 'Kamar' }}"
+                                            class="w-100 rounded-1" style="height: 110px; object-fit: cover;">
+                                    </div>
+                                    <div class="col-sm-8">
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="text-muted">Tipe kamar</span>
+                                            <span class="fw-bold text-dark">{{ $roomType?->name ?? '-' }}</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="text-muted">Tanggal</span>
+                                            <span class="fw-600">
+                                                {{ $booking->check_in_date->translatedFormat('d M Y') }} –
+                                                {{ $booking->check_out_date->translatedFormat('d M Y') }}
+                                            </span>
+                                        </div>
+                                        <div class="d-flex justify-content-between mb-2">
+                                            <span class="text-muted">Tamu</span>
+                                            <span class="fw-600">{{ $booking->adults }} dewasa</span>
+                                        </div>
+                                        <div class="d-flex justify-content-between border-top pt-2">
+                                            <span class="text-muted fw-600">Total</span>
+                                            <span class="fw-bold fs-18 id-color">
+                                                Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}
+                                            </span>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 

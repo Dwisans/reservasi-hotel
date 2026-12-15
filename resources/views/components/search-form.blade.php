@@ -14,19 +14,27 @@
 @endphp
 
 {{-- Widget pencarian tanggal & tamu (dipakai beranda dan katalog). --}}
-<form action="{{ $action ?? route('rooms.index') }}" method="GET" class="row g-3">
+<form action="{{ $action ?? route('rooms.index') }}" method="GET" class="row g-3 align-items-end">
     <div class="col-lg-2 col-md-4 col-6">
-        <label for="check_in_date" class="fw-600 mb-2 d-block fs-14">Check-in</label>
-        <input type="date" id="check_in_date" name="check_in_date" class="form-control @error('check_in_date') is-invalid @enderror"
+        <label for="check_in_date" class="fw-600 mb-2 d-block fs-13 text-dark">
+            <i class="icofont-calendar me-1 id-color"></i>Check-in
+        </label>
+        <input type="date" id="check_in_date" name="check_in_date"
+            class="form-control @error('check_in_date') is-invalid @enderror"
             min="{{ now()->toDateString() }}" value="{{ old('check_in_date', $checkIn) }}" required>
     </div>
     <div class="col-lg-2 col-md-4 col-6">
-        <label for="check_out_date" class="fw-600 mb-2 d-block fs-14">Check-out</label>
-        <input type="date" id="check_out_date" name="check_out_date" class="form-control @error('check_out_date') is-invalid @enderror"
+        <label for="check_out_date" class="fw-600 mb-2 d-block fs-13 text-dark">
+            <i class="icofont-calendar me-1 id-color"></i>Check-out
+        </label>
+        <input type="date" id="check_out_date" name="check_out_date"
+            class="form-control @error('check_out_date') is-invalid @enderror"
             min="{{ now()->addDay()->toDateString() }}" value="{{ old('check_out_date', $checkOut) }}" required>
     </div>
     <div class="col-lg-2 col-md-4 col-6">
-        <label for="rooms" class="fw-600 mb-2 d-block fs-14">Jumlah Kamar</label>
+        <label for="rooms" class="fw-600 mb-2 d-block fs-13 text-dark">
+            <i class="icofont-bed me-1 id-color"></i>Jumlah Kamar
+        </label>
         <select id="rooms" name="rooms" class="form-control">
             @for ($i = 1; $i <= 5; $i++)
                 <option value="{{ $i }}" @selected($rooms === $i)>{{ $i }} Kamar</option>
@@ -34,7 +42,9 @@
         </select>
     </div>
     <div class="col-lg-2 col-md-4 col-6">
-        <label for="adults" class="fw-600 mb-2 d-block fs-14">Dewasa</label>
+        <label for="adults" class="fw-600 mb-2 d-block fs-13 text-dark">
+            <i class="icofont-user me-1 id-color"></i>Dewasa
+        </label>
         <select id="adults" name="adults" class="form-control">
             @for ($i = 1; $i <= 8; $i++)
                 <option value="{{ $i }}" @selected($adults === $i)>{{ $i }} Orang</option>
@@ -42,7 +52,9 @@
         </select>
     </div>
     <div class="col-lg-2 col-md-4 col-6">
-        <label for="children" class="fw-600 mb-2 d-block fs-14">Anak</label>
+        <label for="children" class="fw-600 mb-2 d-block fs-13 text-dark">
+            <i class="icofont-users-alt-5 me-1 id-color"></i>Anak
+        </label>
         <select id="children" name="children" class="form-control">
             @for ($i = 0; $i <= 6; $i++)
                 <option value="{{ $i }}" @selected($children === $i)>{{ $i }} Anak</option>
@@ -59,3 +71,24 @@
         {{ $errors->first('check_in_date') ?: $errors->first('check_out_date') }}
     </div>
 @endif
+
+@once
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var ci = document.getElementById('check_in_date');
+            var co = document.getElementById('check_out_date');
+            if (!ci || !co) return;
+
+            ci.addEventListener('change', function () {
+                if (!ci.value) return;
+                var next = new Date(ci.value);
+                next.setDate(next.getDate() + 1);
+                var minOut = next.toISOString().split('T')[0];
+                co.min = minOut;
+                if (!co.value || co.value <= ci.value) {
+                    co.value = minOut;
+                }
+            });
+        });
+    </script>
+@endonce

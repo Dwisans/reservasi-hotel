@@ -9,16 +9,18 @@
         <div class="hk-pg-wrapper">
             @if (session('success'))
                 <div class="container-xxl pt-4">
-                    <div class="alert alert-success alert-dismissible fade show" role="alert">
-                        {{ session('success') }}
+                    <div class="alert alert-success alert-dismissible fade show d-flex align-items-center mb-0" role="alert">
+                        <span class="feather-icon me-2"><i data-feather="check-circle"></i></span>
+                        <div>{{ session('success') }}</div>
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
                     </div>
                 </div>
             @endif
             @if (session('error'))
                 <div class="container-xxl pt-4">
-                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                        {{ session('error') }}
+                    <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center mb-0" role="alert">
+                        <span class="feather-icon me-2"><i data-feather="alert-triangle"></i></span>
+                        <div>{{ session('error') }}</div>
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
                     </div>
                 </div>

@@ -1,3 +1,7 @@
+@php
+    $isStaff = auth()->check() && in_array(auth()->user()->role, ['admin', 'receptionist', 'housekeeping'], true);
+@endphp
+
 <header class="transparent header-light header-float">
     <div class="container">
         <div class="row">
@@ -7,10 +11,14 @@
                         <div class="de-flex-col">
                             <!-- logo begin -->
                             <div id="logo">
-                                <a href="{{ route('home') }}">
-                                    <img class="logo-main" src="{{ asset('landing/images/logo-dark.webp') }}" alt="Hotel Nusantara">
-                                    <img class="logo-scroll" src="{{ asset('landing/images/logo-dark.webp') }}" alt="Hotel Nusantara">
-                                    <img class="logo-mobile" src="{{ asset('landing/images/logo-dark.webp') }}" alt="Hotel Nusantara">
+                                <a href="{{ route('home') }}" class="hn-brand">
+                                    <span class="hn-brand-mark">
+                                        <i class="fa-solid fa-hotel"></i>
+                                    </span>
+                                    <span class="hn-brand-text">
+                                        <span class="hn-brand-title">Hotel Nusantara</span>
+                                        <span class="hn-brand-sub">Official Booking</span>
+                                    </span>
                                 </a>
                             </div>
                             <!-- logo close -->
@@ -19,12 +27,30 @@
                         <div class="de-flex-col">
                             <div class="de-flex-col header-col-mid">
                                 <ul id="mainmenu">
-                                    <li><a class="menu-item" href="{{ route('home') }}">Beranda</a></li>
-                                    <li><a class="menu-item" href="{{ route('rooms.index') }}">Kamar</a></li>
+                                    <li>
+                                        <a class="menu-item {{ request()->routeIs('home') ? 'active' : '' }}"
+                                            href="{{ route('home') }}">Beranda</a>
+                                    </li>
+                                    <li>
+                                        <a class="menu-item {{ request()->routeIs('rooms.*') ? 'active' : '' }}"
+                                            href="{{ route('rooms.index') }}">Kamar</a>
+                                    </li>
                                     @auth
-                                        <li><a class="menu-item" href="{{ route('my.bookings.index') }}">Reservasi Saya</a></li>
-                                        <li><a class="menu-item" href="{{ route('my.profile.edit') }}">Profil</a></li>
+                                        <li>
+                                            <a class="menu-item {{ request()->routeIs('my.bookings.*') ? 'active' : '' }}"
+                                                href="{{ route('my.bookings.index') }}">Reservasi Saya</a>
+                                        </li>
+                                        <li>
+                                            <a class="menu-item {{ request()->routeIs('my.profile.*') ? 'active' : '' }}"
+                                                href="{{ route('my.profile.edit') }}">Profil</a>
+                                        </li>
+                                        @if ($isStaff && Route::has('admin.dashboard'))
+                                            <li>
+                                                <a class="menu-item" href="{{ route('admin.dashboard') }}">Panel Staf</a>
+                                            </li>
+                                        @endif
                                     @endauth
+                                    <li><a class="menu-item" href="{{ route('home') }}#galeri">Galeri</a></li>
                                     <li><a class="menu-item" href="{{ route('home') }}#kontak">Kontak</a></li>
                                 </ul>
                             </div>
@@ -33,13 +59,18 @@
                         <div class="de-flex-col">
                             @guest
                                 <div class="d-flex align-items-center gap-3">
-                                    <a class="fw-600" href="{{ route('login') }}">Masuk</a>
+                                    <a class="fw-600 text-dark" href="{{ route('login') }}">Masuk</a>
                                     <a class="btn-main fx-slide" href="{{ route('register') }}"><span>Daftar</span></a>
                                 </div>
                             @else
                                 <div class="d-flex align-items-center gap-3">
-                                    <a class="fw-600 d-none d-md-inline" href="{{ route('my.bookings.index') }}">
-                                        <i class="icofont-user-alt-3 me-1 id-color"></i>{{ auth()->user()->name }}
+                                    <a class="fw-600 text-dark d-none d-md-inline-flex align-items-center gap-2"
+                                        href="{{ $isStaff && Route::has('admin.dashboard') ? route('admin.dashboard') : route('my.bookings.index') }}">
+                                        <span class="circle bg-color text-white d-inline-flex align-items-center justify-content-center fs-12 fw-bold"
+                                            style="width:30px;height:30px;">
+                                            {{ strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
+                                        </span>
+                                        <span>{{ \Illuminate\Support\Str::limit(auth()->user()->name, 16) }}</span>
                                     </a>
                                     <form action="{{ route('logout') }}" method="POST" class="m-0">
                                         @csrf

@@ -62,7 +62,9 @@
                                                 class="btn btn-sm btn-outline-primary">Ubah</a>
                                             <form action="{{ route('admin.pricing.seasons.destroy', $season) }}" method="POST"
                                                 class="d-inline"
-                                                onsubmit="return confirm('Hapus periode {{ $season->name }}?');">
+                                                data-confirm-title="Hapus Periode High Season?"
+                                                data-confirm="Periode {{ $season->name }} akan dihapus. Lanjutkan?"
+                                                data-confirm-btn="Ya, Hapus">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>

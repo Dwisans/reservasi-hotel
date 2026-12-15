@@ -1,14 +1,20 @@
-<ul class="nav nav-tabs mb-3">
+<ul class="nav nav-line nav-light nav-tabs mb-4">
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.pricing.index') ? 'active' : '' }}"
-            href="{{ route('admin.pricing.index') }}">Tarif Dasar</a>
+            href="{{ route('admin.pricing.index') }}">
+            <span class="nav-link-text">Tarif Dasar</span>
+        </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.pricing.seasons.*') ? 'active' : '' }}"
-            href="{{ route('admin.pricing.seasons.index') }}">High Season</a>
+            href="{{ route('admin.pricing.seasons.index') }}">
+            <span class="nav-link-text">High Season</span>
+        </a>
     </li>
     <li class="nav-item">
         <a class="nav-link {{ request()->routeIs('admin.vouchers.*') ? 'active' : '' }}"
-            href="{{ route('admin.vouchers.index') }}">Voucher &amp; Promo</a>
+            href="{{ route('admin.vouchers.index') }}">
+            <span class="nav-link-text">Voucher &amp; Promo</span>
+        </a>
     </li>
 </ul>
