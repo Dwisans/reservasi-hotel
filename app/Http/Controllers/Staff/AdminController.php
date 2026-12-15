@@ -24,7 +24,7 @@ class AdminController extends Controller
 
         $stats = [
             'revenue_today' => (float) Payment::where('status', Payment::STATUS_SUCCESS)
-                ->whereDate('updated_at', $today)
+                ->whereRaw('DATE(COALESCE(paid_at, updated_at)) = ?', [$today->toDateString()])
                 ->sum('amount'),
             'occupancy_today' => $this->occupancyRate(),
             'checkin_today' => Booking::where('status', Booking::STATUS_CONFIRMED)
@@ -90,9 +90,9 @@ class AdminController extends Controller
         $start = Carbon::today()->subDays(6);
 
         $rows = Payment::where('status', Payment::STATUS_SUCCESS)
-            ->whereDate('updated_at', '>=', $start)
-            ->get(['amount', 'updated_at'])
-            ->groupBy(fn (Payment $payment) => $payment->updated_at->toDateString())
+            ->whereRaw('DATE(COALESCE(paid_at, updated_at)) >= ?', [$start->toDateString()])
+            ->get(['amount', 'paid_at', 'updated_at'])
+            ->groupBy(fn (Payment $payment) => ($payment->paid_at ?? $payment->updated_at)->toDateString())
             ->map(fn ($group) => (float) $group->sum('amount'));
 
         $labels = [];

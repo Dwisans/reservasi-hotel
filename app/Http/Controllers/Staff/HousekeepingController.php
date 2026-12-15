@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Staff;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Staff\RoomStatusRequest;
+use App\Models\BookingDetail;
 use App\Models\Room;
 use App\Models\RoomStatusLog;
+use App\Services\AvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -18,6 +21,7 @@ class HousekeepingController extends Controller
 {
     /**
      * Transisi status fisik yang sah (docs/KONTRAK-DATA.md §6.3).
+     * Aturan ketat: occupied <-> dirty diatur oleh check-in/check-out Front Desk.
      *
      * @var array<string, array<int, string>>
      */
@@ -32,6 +36,7 @@ class HousekeepingController extends Controller
     public function index(Request $request): View
     {
         $status = $request->input('status');
+        $today = Carbon::today()->toDateString();
 
         $rooms = Room::with('roomType')
             ->when(in_array($status, array_keys(self::TRANSITIONS), true),
@@ -40,13 +45,33 @@ class HousekeepingController extends Controller
             ->orderBy('room_number')
             ->get();
 
-        // Muat booking aktif yang sudah dialokasikan ke kamar.
-        $occupiedBookings = \App\Models\BookingDetail::with('booking')
+        // Muat booking aktif yang sudah dialokasikan ke kamar (select booking_details.* agar id tidak tertimpa).
+        $allocatedDetails = BookingDetail::query()
+            ->select('booking_details.*')
+            ->with('booking')
             ->join('bookings', 'bookings.id', '=', 'booking_details.booking_id')
-            ->whereIn('bookings.status', \App\Services\AvailabilityService::ACTIVE_STATUSES)
+            ->whereIn('bookings.status', AvailabilityService::ACTIVE_STATUSES)
             ->whereNotNull('booking_details.room_id')
-            ->get()
-            ->groupBy('room_id');
+            ->get();
+
+        $occupiedBookings = $allocatedDetails->groupBy('room_id');
+
+        $checkInToday = [];
+        $checkOutToday = [];
+
+        foreach ($allocatedDetails as $detail) {
+            if ($detail->booking === null) {
+                continue;
+            }
+
+            if ($detail->booking->check_in_date?->toDateString() === $today) {
+                $checkInToday[$detail->room_id][] = $detail->booking;
+            }
+
+            if ($detail->booking->check_out_date?->toDateString() === $today) {
+                $checkOutToday[$detail->room_id][] = $detail->booking;
+            }
+        }
 
         $summary = [];
 
@@ -59,6 +84,8 @@ class HousekeepingController extends Controller
             'summary' => $summary,
             'status' => $status,
             'occupiedBookings' => $occupiedBookings,
+            'checkInToday' => $checkInToday,
+            'checkOutToday' => $checkOutToday,
         ]);
     }
 
@@ -69,8 +96,9 @@ class HousekeepingController extends Controller
     public function updateStatus(RoomStatusRequest $request, Room $room): JsonResponse
     {
         $newStatus = (string) $request->input('status');
+        $notes = $request->filled('notes') ? trim((string) $request->input('notes')) : null;
 
-        $result = DB::transaction(function () use ($room, $newStatus, $request) {
+        $result = DB::transaction(function () use ($room, $newStatus, $notes, $request) {
             $room = Room::whereKey($room->id)->lockForUpdate()->firstOrFail();
             $oldStatus = $room->status;
 
@@ -78,14 +106,24 @@ class HousekeepingController extends Controller
                 return null;
             }
 
-            $room->update(['status' => $newStatus]);
+            // Sinkronkan catatan fisik kamar: simpan laporan kerusakan, bersihkan saat kembali siap disewakan.
+            $roomUpdates = ['status' => $newStatus];
+            if ($newStatus === Room::STATUS_MAINTENANCE) {
+                $roomUpdates['notes'] = $notes;
+            } elseif ($newStatus === Room::STATUS_AVAILABLE) {
+                $roomUpdates['notes'] = $notes;
+            } elseif ($notes !== null) {
+                $roomUpdates['notes'] = $notes;
+            }
+
+            $room->update($roomUpdates);
 
             RoomStatusLog::create([
                 'room_id' => $room->id,
                 'user_id' => $request->user()->id,
                 'old_status' => $oldStatus,
                 'new_status' => $newStatus,
-                'notes' => $request->input('notes'),
+                'notes' => $notes,
             ]);
 
             return $room->fresh();

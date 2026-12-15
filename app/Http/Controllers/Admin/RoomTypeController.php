@@ -9,6 +9,7 @@ use App\Models\RoomType;
 use App\Models\RoomTypeImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -22,6 +23,7 @@ class RoomTypeController extends Controller
     public function index(Request $request): View
     {
         $roomTypes = RoomType::query()
+            ->with('images')
             ->withCount('rooms')
             ->when($request->filled('q'), function ($query) use ($request) {
                 $term = '%'.$request->string('q')->trim().'%';
@@ -91,6 +93,9 @@ class RoomTypeController extends Controller
         }
 
         $roomType->amenities()->detach();
+        foreach ($roomType->images as $image) {
+            Storage::disk('public')->delete($image->image_path);
+        }
         $roomType->images()->delete();
         $roomType->delete();
 

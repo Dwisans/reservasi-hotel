@@ -43,7 +43,7 @@ class CustomerBookingController extends Controller
         $status = $request->query('status');
 
         $bookings = Booking::query()
-            ->with(['details.roomType'])
+            ->with(['details.roomType.images'])
             ->where('user_id', $request->user()->id)
             // Filter tak dikenal diabaikan agar URL sembarang tidak error.
             ->when(in_array($status, self::FILTERABLE_STATUSES, true), fn ($query) => $query->where('status', $status))
@@ -61,7 +61,7 @@ class CustomerBookingController extends Controller
     public function show(string $code): View
     {
         $booking = $this->findBooking($code, [
-            'details.roomType', 'addons.addon', 'payments', 'statusLogs',
+            'details.roomType.images', 'details.room', 'addons.addon', 'payments', 'statusLogs',
             'review', 'reschedules', 'cancellation',
         ]);
 

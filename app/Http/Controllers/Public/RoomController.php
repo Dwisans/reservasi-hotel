@@ -116,6 +116,8 @@ class RoomController extends Controller
             'check_in_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out_date' => ['nullable', 'date_format:Y-m-d', 'after:check_in_date'],
             'rooms' => ['nullable', 'integer', 'min:1', 'max:5'],
+            'adults' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'children' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
 
         $rooms = max(1, (int) ($filters['rooms'] ?? 1));
