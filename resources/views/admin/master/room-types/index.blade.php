@@ -52,7 +52,12 @@
                                         <td class="text-end">Rp {{ number_format($roomType->base_price, 0, ',', '.') }}</td>
                                         <td class="text-end">Rp {{ number_format($roomType->weekend_price, 0, ',', '.') }}</td>
                                         <td class="text-center">{{ $roomType->capacity }} orang</td>
-                                        <td class="text-center">{{ $roomType->rooms_count }}</td>
+                                        <td class="text-center">
+                                            <a href="{{ route('admin.rooms.index', ['room_type_id' => $roomType->id]) }}"
+                                                class="text-decoration-none">
+                                                {{ $roomType->rooms_count }} unit
+                                            </a>
+                                        </td>
                                         <td>
                                             @if ($roomType->is_active)
                                                 <span class="badge bg-success">Aktif</span>
@@ -61,6 +66,8 @@
                                             @endif
                                         </td>
                                         <td class="text-end text-nowrap">
+                                            <a href="{{ route('admin.rooms.index', ['room_type_id' => $roomType->id]) }}"
+                                                class="btn btn-sm btn-outline-secondary">Kelola Unit</a>
                                             <a href="{{ route('admin.room-types.edit', $roomType) }}"
                                                 class="btn btn-sm btn-outline-primary">Ubah</a>
                                             <form action="{{ route('admin.room-types.destroy', $roomType) }}" method="POST"

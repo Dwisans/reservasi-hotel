@@ -22,5 +22,5 @@ Route::post('/vouchers/validate', [VoucherController::class, 'validate'])
     ->name('api.vouchers.validate');
 
 // Webhook gateway: tanpa auth sesi, diverifikasi lewat signature (CSRF dikecualikan).
-Route::post('/payments/webhook', [PaymentWebhookController::class, 'handle'])
+Route::match(['get', 'post'], '/payments/webhook', [PaymentWebhookController::class, 'handle'])
     ->name('api.payments.webhook');

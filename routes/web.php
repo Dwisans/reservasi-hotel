@@ -58,7 +58,6 @@ Route::middleware('auth')->group(function () {    Route::get('/booking/checkout'
     Route::post('/booking', [BookingController::class, 'store'])->name('booking.store');
 
     Route::get('/booking/{code}/payment', [PaymentController::class, 'show'])->name('payment.show');
-    Route::post('/booking/{code}/payment', [PaymentController::class, 'uploadManual'])->name('payment.upload');
     Route::get('/booking/{code}/success', [PaymentController::class, 'success'])->name('payment.success');
 
     // Dasbor tamu (route #18–#25). Kontrol kepemilikan ada di controller (BookingPolicy).

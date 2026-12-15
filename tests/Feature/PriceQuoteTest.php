@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\Addon;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\Voucher;
 use App\Services\PricingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -58,6 +60,66 @@ class PriceQuoteTest extends TestCase
             ->assertJsonPath('nights', 2)
             ->assertJsonPath('total', (int) $expected->totalAmount)
             ->assertJsonPath('available', 2);
+    }
+
+    public function test_quote_menghitung_voucher_dan_addon(): void
+    {
+        $addon = Addon::create([
+            'name' => 'Breakfast', 'price' => 75000,
+            'unit_type' => Addon::UNIT_PER_PERSON, 'is_active' => true,
+        ]);
+
+        $voucher = Voucher::create([
+            'code' => 'PROMO10', 'type' => Voucher::TYPE_PERCENT, 'value' => 10,
+            'min_spend' => 0, 'start_date' => '2026-01-01', 'end_date' => '2026-12-31',
+            'quota' => 10, 'used_count' => 0, 'is_active' => true,
+        ]);
+
+        $checkIn = now()->addDays(3)->toDateString();
+        $checkOut = now()->addDays(5)->toDateString();
+
+        $expected = app(PricingService::class)->calculateBookingTotal(
+            roomType: $this->roomType,
+            checkIn: $checkIn,
+            checkOut: $checkOut,
+            rooms: 1,
+            addonLines: [['addon' => $addon, 'quantity' => 2]],
+            voucher: $voucher,
+            adults: 2,
+        );
+
+        $this->get(route('api.price-quote', [
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => $checkIn,
+            'check_out_date' => $checkOut,
+            'rooms' => 1,
+            'adults' => 2,
+            'voucher_code' => 'promo10',
+            'addons' => [$addon->id => 2],
+        ]))
+            ->assertOk()
+            ->assertJsonPath('addon_total', (int) $expected->addonTotal)
+            ->assertJsonPath('discount', (int) $expected->discountAmount)
+            ->assertJsonPath('total', (int) $expected->totalAmount)
+            ->assertJsonPath('voucher.valid', true)
+            ->assertJsonPath('voucher.code', 'PROMO10');
+    }
+
+    public function test_quote_voucher_tidak_valid_tetap_menampilkan_total(): void
+    {
+        $checkIn = now()->addDays(3)->toDateString();
+        $checkOut = now()->addDays(5)->toDateString();
+
+        $this->get(route('api.price-quote', [
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => $checkIn,
+            'check_out_date' => $checkOut,
+            'voucher_code' => 'TIDAKADA',
+        ]))
+            ->assertOk()
+            ->assertJsonPath('discount', 0)
+            ->assertJsonPath('voucher.valid', false)
+            ->assertJsonPath('voucher.message', 'Kode voucher tidak ditemukan.');
     }
 
     public function test_quote_menolak_tanggal_tidak_valid(): void

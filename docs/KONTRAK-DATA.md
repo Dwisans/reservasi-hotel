@@ -279,6 +279,8 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | `landing.payment.show` | `$booking` | Booking | |
 | | `$payment` | Payment nullable | |
 | | `$expiresAt` | Carbon | Untuk countdown 2 jam |
+| | `$gatewayData` | object nullable | `{token, redirect_url}` dari `createGatewayTransaction`; `null` jika sudah ada gateway pending atau bukan `pending_payment` |
+| | `$gatewayError` | string nullable | Error message jika credentials gateway kosong |
 | `landing.customer.bookings` | `$bookings` | LengthAwarePaginator\<Booking\> | |
 | | `$status` | string nullable | `[BARU]` filter status aktif dari query, dipakai untuk menandai tab |
 | `landing.customer.booking-detail` | `$booking` | Booking | Dengan relasi `details`, `payments`, `statusLogs`, `review`, `reschedules`, `cancellation` |
@@ -297,7 +299,7 @@ Frontend memakai nama variabel ini; Backend wajib mengirim dengan nama yang sama
 | | `$revenueTrend` | Collection | 7/30 hari |
 | `admin.receptionist.tape-chart` | `$rooms`, `$bookings`, `$dates`, `$cells`, `$unassigned`, `$unassignedRoomTypes`, `$start`, `$end` | Collection, Collection, array | Matriks kamar + booking belum dialokasikan |
 | `admin.receptionist.front-desk` | `$checkIns`, `$checkOuts`, `$availableRooms`, `$tab`, `$date` | Collection | Filter tanggal untuk check-in/out |
-| `admin.receptionist.payments` | `$payments` | LengthAwarePaginator\<Payment\> | Filter status |
+| `admin.receptionist.payments` | `$payments` | LengthAwarePaginator\<Payment\> | Filter status (`TYPE_MANUAL` saja: staff-recorded payments) |
 | `admin.housekeeping.room-board` | `$roomsByFloor`, `$summary` | Collection, array | |
 | `admin.master.room-types.index` | `$roomTypes`, `$search` | LengthAwarePaginator\<RoomType\>, string | Dengan `rooms_count` |
 | `admin.master.room-types.form` | `$roomType`, `$amenities`, `$selectedAmenities` | RoomType, Collection\<Amenity\>, array | Form create/edit |
@@ -402,7 +404,7 @@ Selain daftar ini, **nama input form harus sama dengan nama kolom**.
 |------------|--------------|--------|
 | `addons[]` | tabel `booking_addons` | Checkbox multi-pilih menghasilkan array id add-on |
 | `extra_charges[][description]`, `extra_charges[][amount]` | tabel `extra_charges` | Form dinamis saat check-out |
-| `proof_file` | `payments.proof_file` | Nama field unggahan |
+| `proof_file` | `payments.proof_file` | Nama field unggahan (staff saja; customer online wajib gateway) |
 | `identity_file` | – (disimpan terpisah) | Scan identitas, opsional |
 | `voucher_code` | `vouchers.code` (lookup) | Kode diketik user, disimpan di `voucher_usages` |
 | `check_in_now` | – (flag aksi) | Walk-in langsung check-in, tidak disimpan |
@@ -421,7 +423,7 @@ Sumber: `PRD-Backend.md` §7.2.
 | `adults` | `integer, min:1` | `StoreBookingRequest` |
 | `children` | `integer, min:0` | `StoreBookingRequest` |
 | `payment_scheme` | `in:full,dp_50` | `StoreBookingRequest` |
-| `proof_file` | `mimes:jpg,jpeg,png,pdf`, `max:5120` | `ManualPaymentRequest` |
+| `proof_file` | `mimes:jpg,jpeg,png,pdf`, `max:5120` | `ManualPaymentRequest` (DEPRECATED: online wajib gateway) |
 | `rating` | `integer, between:1,5` | `ReviewRequest` |
 | `reason` | `required, string, max:500` (pembatalan) | `CancellationRequest` |
 | `notes` | `required_if:decision,reject` | `PaymentVerificationRequest` |

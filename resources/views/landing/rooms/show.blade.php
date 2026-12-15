@@ -142,10 +142,50 @@
                             <x-price-summary :nights="$rateBreakdown" :rooms="$filters['rooms'] ?? 1"
                                 :available="$availableUnits" />
 
+                            @if ($availableRooms !== [])
+                                <div class="bg-white rounded-1 p-4 shadow-soft mt-3">
+                                    <h6 class="mb-2">Kamar Tersedia</h6>
+                                    <div class="fs-14 text-muted">
+                                        @foreach (collect($availableRooms)->groupBy('floor') as $floor => $units)
+                                            <div class="d-flex justify-content-between border-bottom py-1">
+                                                <span>Lantai {{ $floor }}</span>
+                                                <span class="text-dark fw-medium">
+                                                    {{ $units->pluck('room_number')->join(', ') }}
+                                                </span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                    <small class="text-muted d-block mt-2">
+                                        Nomor kamar dikonfirmasi resepsionis saat check-in.
+                                    </small>
+                                </div>
+                            @endif
+
+                            @php
+                                $hasDates = isset($filters['check_in_date'], $filters['check_out_date']);
+                                $canBook = $hasDates && (int) $availableUnits >= (int) $rooms;
+                            @endphp
+
                             <div class="mt-3">
                                 @if (Route::has('booking.checkout'))
-                                    <a href="{{ route('booking.checkout', ['room_type_id' => $roomType->id] + $query) }}"
-                                        class="btn-main fx-slide w-100"><span>Pesan Sekarang</span></a>
+                                    @if ($canBook)
+                                        <a href="{{ route('booking.checkout', ['room_type_id' => $roomType->id, 'rooms' => $rooms] + $query) }}"
+                                            class="btn-main fx-slide w-100"><span>Pesan Sekarang</span></a>
+                                    @else
+                                        <button type="button" class="btn-main fx-slide w-100" disabled
+                                            style="opacity:.55;cursor:not-allowed"><span>Pesan Sekarang</span></button>
+
+                                        <div class="alert alert-warning border fs-13 mt-2 mb-0">
+                                            @if (!$hasDates)
+                                                Pilih tanggal check-in dan check-out terlebih dahulu.
+                                            @elseif ((int) $availableUnits === 0)
+                                                Kamar untuk tanggal ini sudah habis. Coba pilih tanggal lain.
+                                            @else
+                                                Hanya tersisa {{ $availableUnits }} kamar untuk tanggal ini.
+                                                Kurangi jumlah kamar yang dipilih.
+                                            @endif
+                                        </div>
+                                    @endif
                                 @else
                                     <div class="alert alert-light border fs-13 mb-0">
                                         Pemesanan online dibuka pada tahap checkout. Sementara itu, silakan hubungi

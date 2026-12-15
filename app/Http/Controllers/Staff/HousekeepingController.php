@@ -40,6 +40,14 @@ class HousekeepingController extends Controller
             ->orderBy('room_number')
             ->get();
 
+        // Muat booking aktif yang sudah dialokasikan ke kamar.
+        $occupiedBookings = \App\Models\BookingDetail::with('booking')
+            ->join('bookings', 'bookings.id', '=', 'booking_details.booking_id')
+            ->whereIn('bookings.status', \App\Services\AvailabilityService::ACTIVE_STATUSES)
+            ->whereNotNull('booking_details.room_id')
+            ->get()
+            ->groupBy('room_id');
+
         $summary = [];
 
         foreach (array_keys(self::TRANSITIONS) as $key) {
@@ -50,6 +58,7 @@ class HousekeepingController extends Controller
             'roomsByFloor' => $rooms->groupBy('floor'),
             'summary' => $summary,
             'status' => $status,
+            'occupiedBookings' => $occupiedBookings,
         ]);
     }
 

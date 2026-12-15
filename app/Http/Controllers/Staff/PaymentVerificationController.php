@@ -13,7 +13,9 @@ use Illuminate\View\View;
 use InvalidArgumentException;
 
 /**
- * Verifikasi pembayaran manual (route #36–#37, PRD-Frontend.md §5.5).
+ * Verifikasi pembayaran manual/cash/offline dan riwayat gateway (route #36–#37, PRD-Frontend.md §5.5).
+ * - TYPE_MANUAL (cash/EDC/transfer walk-in): perlu verifikasi staf (approve/reject).
+ * - TYPE_GATEWAY (Midtrans): dikonfirmasi otomatis via webhook, hanya ditampilkan sebagai riwayat.
  */
 class PaymentVerificationController extends Controller
 {
@@ -24,7 +26,7 @@ class PaymentVerificationController extends Controller
         $status = $request->input('status');
 
         $payments = Payment::with('booking')
-            ->where('payment_type', Payment::TYPE_MANUAL)
+            ->whereIn('payment_type', [Payment::TYPE_MANUAL, Payment::TYPE_GATEWAY])
             ->when(in_array($status, [Payment::STATUS_PENDING, Payment::STATUS_SUCCESS, Payment::STATUS_REJECTED], true),
                 fn ($query) => $query->where('status', $status))
             ->latest()

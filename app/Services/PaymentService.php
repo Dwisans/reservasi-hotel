@@ -6,9 +6,10 @@ use App\Exceptions\InvalidWebhookSignatureException;
 use App\Jobs\SendBookingVoucherJob;
 use App\Models\Booking;
 use App\Models\Payment;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -30,47 +31,6 @@ class PaymentService
         return (float) ($booking->payment_scheme === Booking::SCHEME_DP
             ? $booking->dp_amount
             : $booking->total_amount);
-    }
-
-    /**
-     * Unggah bukti transfer manual → booking `waiting_verification`.
-     */
-    public function submitManualPayment(Booking $booking, UploadedFile $proof, array $meta): Payment
-    {
-        if ($booking->status !== Booking::STATUS_PENDING_PAYMENT) {
-            throw new InvalidArgumentException('Bukti pembayaran hanya dapat diunggah saat menunggu pembayaran.');
-        }
-
-        // Path dikembalikan relatif terhadap disk, mis. payment-proofs/abc.jpg.
-        $path = $proof->store('payment-proofs', 'local');
-
-        return DB::transaction(function () use ($booking, $path, $meta) {
-            $payment = $booking->payments()->create([
-                'payment_type' => Payment::TYPE_MANUAL,
-                'payment_method' => Payment::METHOD_TRANSFER,
-                'amount' => $this->amountDue($booking),
-                'proof_file' => $path,
-                'status' => Payment::STATUS_PENDING,
-                'notes' => sprintf('Transfer dari %s (%s)', $meta['sender_name'], $meta['sender_bank']),
-            ]);
-
-            $oldStatus = $booking->status;
-
-            $booking->update([
-                'status' => Booking::STATUS_WAITING_VERIFICATION,
-                'payment_status' => Booking::PAYMENT_WAITING_VERIFICATION,
-            ]);
-
-            $this->bookings->logStatus(
-                $booking,
-                $oldStatus,
-                Booking::STATUS_WAITING_VERIFICATION,
-                $meta['changed_by'] ?? auth()->id(),
-                'Bukti pembayaran manual diunggah.'
-            );
-
-            return $payment;
-        });
     }
 
     /**
@@ -162,35 +122,66 @@ class PaymentService
             throw new RuntimeException('Payment gateway belum dikonfigurasi (MIDTRANS_SERVER_KEY kosong).');
         }
 
+        // Baris pembayaran gateway yang masih menunggu dipakai ulang agar tidak
+        // menumpuk saat halaman pembayaran dibuka beberapa kali.
+        $payment = $booking->payments()
+            ->where('payment_type', Payment::TYPE_GATEWAY)
+            ->where('status', Payment::STATUS_PENDING)
+            ->latest()
+            ->first();
+
+        // Midtrans menolak order_id yang dibuat dua kali, jadi token yang sudah
+        // ada dipakai ulang apa adanya.
+        if ($payment !== null && filled($payment->snap_token)) {
+            return (object) [
+                'token' => $payment->snap_token,
+                'redirect_url' => $payment->snap_redirect_url,
+            ];
+        }
+
         $baseUrl = config('booking.midtrans_is_production')
             ? 'https://app.midtrans.com'
             : 'https://app.sandbox.midtrans.com';
 
-        $response = Http::withBasicAuth($serverKey, '')
-            ->acceptJson()
-            ->post($baseUrl.'/snap/v1/transactions', [
-                'transaction_details' => [
-                    'order_id' => $booking->booking_code,
-                    'gross_amount' => (int) round($this->amountDue($booking)),
-                ],
-                'customer_details' => [
-                    'first_name' => $booking->customer_name,
-                    'email' => $booking->customer_email,
-                    'phone' => $booking->customer_phone,
-                ],
-            ]);
+        $orderId = $booking->booking_code;
 
-        $response->throw();
+        $response = $this->requestSnapTransaction($serverKey, $baseUrl, $orderId, $booking);
+
+        // Order lama mungkin sudah pernah dibuat di Midtrans tanpa token
+        // tersimpan. Pakai order_id bercabang agar pembayaran tetap bisa jalan.
+        if ($response->failed() && $this->isOrderIdTaken($response)) {
+            $orderId = $booking->booking_code.'-R'.Str::lower(Str::random(6));
+
+            $response = $this->requestSnapTransaction($serverKey, $baseUrl, $orderId, $booking);
+        }
+
+        if ($response->failed()) {
+            $errorMessage = $response->json('error_messages.0')
+                ?? $response->json('status_message')
+                ?? 'HTTP '.$response->status();
+
+            throw new RuntimeException('Midtrans menolak transaksi: '.$errorMessage);
+        }
+
         $payload = $response->json();
 
-        // Catat niat bayar; transaction_id diisi saat webhook tiba.
-        $booking->payments()->create([
-            'payment_type' => Payment::TYPE_GATEWAY,
+        $attributes = [
             'payment_method' => Payment::METHOD_VA,
             'amount' => $this->amountDue($booking),
             'status' => Payment::STATUS_PENDING,
             'notes' => 'Menunggu pembayaran gateway.',
-        ]);
+            'snap_token' => $payload['token'] ?? null,
+            'snap_order_id' => $orderId,
+            'snap_redirect_url' => $payload['redirect_url'] ?? null,
+        ];
+
+        if ($payment !== null) {
+            $payment->update($attributes);
+        } else {
+            $booking->payments()->create($attributes + [
+                'payment_type' => Payment::TYPE_GATEWAY,
+            ]);
+        }
 
         return (object) [
             'token' => $payload['token'] ?? null,
@@ -199,26 +190,99 @@ class PaymentService
     }
 
     /**
+     * Kirim permintaan pembuatan transaksi Snap untuk satu `order_id`.
+     */
+    private function requestSnapTransaction(
+        string $serverKey,
+        string $baseUrl,
+        string $orderId,
+        Booking $booking
+    ): \Illuminate\Http\Client\Response {
+        $redirectUrl = url(route('payment.success', $booking->booking_code));
+
+        // Arahkan notifikasi langsung ke endpoint kita per transaksi, sehingga
+        // tidak bergantung pada setelan URL di dashboard Midtrans.
+        $notificationUrl = trim((string) config('booking.midtrans_notification_url'));
+
+        $request = Http::withBasicAuth($serverKey, '')->acceptJson();
+
+        if ($notificationUrl !== '') {
+            $request = $request->withHeaders([
+                'X-Override-Notification' => $notificationUrl,
+            ]);
+        }
+
+        try {
+            return $request->post($baseUrl.'/snap/v1/transactions', [
+                'transaction_details' => [
+                    'order_id' => $orderId,
+                    'gross_amount' => (int) round($this->amountDue($booking)),
+                ],
+                'customer_details' => [
+                    'first_name' => $booking->customer_name,
+                    'email' => $booking->customer_email,
+                    'phone' => $booking->customer_phone,
+                ],
+                'callbacks' => [
+                    'finish' => $redirectUrl,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            throw new RuntimeException('Gagal menghubungi Midtrans: '.$e->getMessage());
+        }
+    }
+
+    /** Apakah respons Snap menolak karena `order_id` sudah dipakai? */
+    private function isOrderIdTaken(\Illuminate\Http\Client\Response $response): bool
+    {
+        $body = strtolower($response->body());
+
+        return str_contains($body, 'already been taken')
+            || str_contains($body, 'order_id has already');
+    }
+
+    /**
      * Webhook gateway (route #53). Idempoten berdasarkan `transaction_id`.
      *
+     * Notifikasi dengan signature valid tetapi tidak relevan (order tidak
+     * dikenal / status tak dikenal) hanya dicatat, tidak melempar error —
+     * Midtrans menganggap respons non-2xx sebagai kegagalan pengiriman.
+     *
      * @throws InvalidWebhookSignatureException
-     * @throws InvalidArgumentException
      */
     public function handleWebhook(array $payload): void
     {
         $this->verifySignature($payload);
 
+        $this->applyGatewayNotification($payload);
+    }
+
+    /**
+     * Terapkan notifikasi gateway ke pembayaran & booking (tanpa verifikasi
+     * signature). Pemanggil sudah dipercaya: webhook setelah signature valid,
+     * atau Status API Midtrans yang terautentikasi Basic Auth.
+     */
+    private function applyGatewayNotification(array $payload): void
+    {
         $transactionId = (string) ($payload['transaction_id'] ?? '');
 
-        // Replay webhook: transaksi yang sama tidak boleh menambah pembayaran.
-        if ($transactionId !== '' && Payment::where('transaction_id', $transactionId)->exists()) {
-            return;
+        $orderId = (string) ($payload['order_id'] ?? '');
+
+        $booking = Booking::where('booking_code', $orderId)->first();
+
+        // order_id bisa memakai sufiks `-Rxxxxxx` bila order_id dasar sudah
+        // terpakai di Midtrans; tetap dipetakan ke booking yang sama.
+        if ($booking === null && preg_match('/^(.+)-R[0-9a-z]{4,}$/i', $orderId, $matches)) {
+            $booking = Booking::where('booking_code', $matches[1])->first();
         }
 
-        $booking = Booking::where('booking_code', (string) ($payload['order_id'] ?? ''))->first();
-
         if ($booking === null) {
-            throw new InvalidArgumentException('Booking tidak ditemukan untuk order_id tersebut.');
+            // Notifikasi sah dari gateway (signature sudah lolos) tetapi bukan
+            // milik booking kita. Cukup dicatat; pemanggil tetap membalas 200
+            // agar Midtrans berhenti mengulang dan tidak melaporkan URL gagal.
+            Log::warning('Notifikasi gateway untuk order tidak dikenal: '.($orderId !== '' ? $orderId : '-'));
+
+            return;
         }
 
         $gatewayStatus = (string) ($payload['transaction_status'] ?? '');
@@ -227,19 +291,54 @@ class PaymentService
             'settlement', 'capture' => Payment::STATUS_SUCCESS,
             'pending' => Payment::STATUS_PENDING,
             'deny', 'expire', 'cancel' => Payment::STATUS_FAILED,
-            default => throw new InvalidArgumentException('Status transaksi gateway tidak dikenal.'),
+            default => null,
         };
 
-        DB::transaction(function () use ($booking, $payload, $transactionId, $paymentStatus, $gatewayStatus) {
-            // Pakai record pending yang dibuat createGatewayTransaction bila ada.
-            $payment = $booking->payments()
-                ->where('payment_type', Payment::TYPE_GATEWAY)
-                ->whereNull('transaction_id')
-                ->latest()
-                ->first();
+        if ($paymentStatus === null) {
+            Log::warning('Status transaksi gateway tidak dikenal: '.$gatewayStatus, [
+                'order_id' => $payload['order_id'] ?? null,
+            ]);
+
+            return;
+        }
+
+        $shouldDispatchVoucher = DB::transaction(function () use ($booking, $payload, $transactionId, $paymentStatus, $gatewayStatus) {
+            // Cari pembayaran gateway: utamakan yang sudah punya transaction_id sama,
+            // lalu jatuh ke baris pending (transaction_id masih null) bila ada.
+            $payment = null;
+
+            if ($transactionId !== '') {
+                $payment = $booking->payments()
+                    ->where('payment_type', Payment::TYPE_GATEWAY)
+                    ->where('transaction_id', $transactionId)
+                    ->latest()
+                    ->first();
+            }
+
+            if ($payment === null) {
+                $payment = $booking->payments()
+                    ->where('payment_type', Payment::TYPE_GATEWAY)
+                    ->whereNull('transaction_id')
+                    ->latest()
+                    ->first();
+            }
+
+            // Sukses bersifat final: abaikan notifikasi status lain sesudahnya.
+            if ($payment !== null
+                && $payment->status === Payment::STATUS_SUCCESS
+                && $paymentStatus !== Payment::STATUS_SUCCESS) {
+                return false;
+            }
+
+            // Replay sejati: status final yang sama tidak diproses ulang.
+            if ($payment !== null
+                && $payment->status === $paymentStatus
+                && in_array($payment->status, [Payment::STATUS_SUCCESS, Payment::STATUS_FAILED], true)) {
+                return false;
+            }
 
             $attributes = [
-                'transaction_id' => $transactionId !== '' ? $transactionId : null,
+                'transaction_id' => $transactionId !== '' ? $transactionId : $payment?->transaction_id,
                 'payment_method' => $this->mapPaymentMethod($payload),
                 'amount' => (float) ($payload['gross_amount'] ?? $this->amountDue($booking)),
                 'status' => $paymentStatus,
@@ -255,53 +354,144 @@ class PaymentService
             }
 
             // Hanya settlement/capture yang mengonfirmasi booking.
-            if ($paymentStatus === Payment::STATUS_SUCCESS) {
-                $oldStatus = $booking->status;
-
-                $booking->update([
-                    'status' => Booking::STATUS_CONFIRMED,
-                    'payment_status' => $booking->payment_scheme === Booking::SCHEME_DP
-                        ? Booking::PAYMENT_DP_PAID
-                        : Booking::PAYMENT_PAID,
-                ]);
-
-                $this->bookings->logStatus(
-                    $booking,
-                    $oldStatus,
-                    Booking::STATUS_CONFIRMED,
-                    null,
-                    'Pembayaran gateway berhasil ('.$gatewayStatus.').'
-                );
+            if ($paymentStatus !== Payment::STATUS_SUCCESS) {
+                return false;
             }
+
+            // Booking yang sudah terkonfirmasi/menginap tidak perlu dikonfirmasi ulang.
+            if (in_array($booking->status, [
+                Booking::STATUS_CONFIRMED,
+                Booking::STATUS_CHECKED_IN,
+                Booking::STATUS_CHECKED_OUT,
+            ], true)) {
+                return false;
+            }
+
+            $oldStatus = $booking->status;
+
+            $booking->update([
+                'status' => Booking::STATUS_CONFIRMED,
+                'payment_status' => $booking->payment_scheme === Booking::SCHEME_DP
+                    ? Booking::PAYMENT_DP_PAID
+                    : Booking::PAYMENT_PAID,
+            ]);
+
+            $this->bookings->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CONFIRMED,
+                null,
+                'Pembayaran gateway berhasil ('.$gatewayStatus.').'
+            );
+
+            return true;
         });
 
-        if ($paymentStatus === Payment::STATUS_SUCCESS) {
+        if ($shouldDispatchVoucher) {
             SendBookingVoucherJob::dispatch($booking->id);
         }
     }
 
     /**
-     * Signature Midtrans: sha512(order_id + status_code + gross_amount + server_key).
+     * Verifikasi status transaksi gateway lewat Midtrans Status API.
+     * Dipakai saat pengguna kembali ke halaman sukses setelah pembayaran
+     * (callbacks.finish), sehingga booking terkonfirmasi meskipun webhook
+     * dari Midtrans belum sampai (mis. ngrok belum dijalankan).
      */
-    private function verifySignature(array $payload): void
+    public function checkAndUpdateGatewayStatus(Booking $booking): void
     {
         $serverKey = (string) config('booking.midtrans_server_key');
 
         if ($serverKey === '') {
+            Log::warning('Midtrans server key belum dikonfigurasi, verifikasi gateway dilewati.');
+            return;
+        }
+
+        $baseUrl = config('booking.midtrans_is_production')
+            ? 'https://api.midtrans.com'
+            : 'https://api.sandbox.midtrans.com';
+
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->get($baseUrl.'/v2/'.$booking->booking_code.'/status');
+
+            $data = $response->json();
+            $gatewayStatus = (string) ($data['transaction_status'] ?? '');
+
+            Log::info('Midtrans status '.$booking->booking_code.': '.$gatewayStatus);
+
+            if (! in_array($gatewayStatus, ['settlement', 'capture'], true)) {
+                return;
+            }
+
+            $this->applyGatewayNotification([
+                'order_id' => $booking->booking_code,
+                'status_code' => (string) ($data['status_code'] ?? '200'),
+                'gross_amount' => (string) ($data['gross_amount'] ?? $this->amountDue($booking)),
+                'transaction_status' => $gatewayStatus,
+                'transaction_id' => $data['transaction_id'] ?? null,
+                'payment_type' => $data['payment_type'] ?? '',
+            ]);
+
+            Log::info('Booking '.$booking->booking_code.' dikonfirmasi via Status API Midtrans.');
+        } catch (\Throwable $e) {
+            // Best-effort: gagal verifikasi tidak boleh mengganggu halaman sukses.
+            Log::warning('Gagal verifikasi gateway '.$booking->booking_code.': '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Signature Midtrans: sha512(order_id + status_code + gross_amount + server_key).
+     *
+     * Key yang dipakai Midtrans menandatangani notifikasi bisa berbeda dari key
+     * yang dipakai membuat transaksi (mis. key sempat dirotasi di dashboard).
+     * Karena itu server key dan `midtrans_signature_keys` sama-sama diuji.
+     */
+    private function verifySignature(array $payload): void
+    {
+        $serverKey = (string) config('booking.midtrans_server_key');
+        $extraKeys = (array) config('booking.midtrans_signature_keys', []);
+
+        $keys = array_values(array_unique(array_filter(array_merge([$serverKey], $extraKeys))));
+
+        if ($keys === []) {
             throw new InvalidWebhookSignatureException('Gateway belum dikonfigurasi.');
         }
 
-        $expected = hash('sha512', sprintf(
-            '%s%s%s%s',
-            $payload['order_id'] ?? '',
-            $payload['status_code'] ?? '',
-            $payload['gross_amount'] ?? '',
-            $serverKey
-        ));
+        $orderId = (string) ($payload['order_id'] ?? '');
+        $statusCode = (string) ($payload['status_code'] ?? '');
+        $grossAmount = (string) ($payload['gross_amount'] ?? '');
+        $signature = (string) ($payload['signature_key'] ?? '');
 
-        if (! hash_equals($expected, (string) ($payload['signature_key'] ?? ''))) {
-            throw new InvalidWebhookSignatureException();
+        // Midtrans mengirim gross_amount sebagai string (mis. "150000.00").
+        // Uji beberapa varian format agar cocok meski beda desimal/pembulatan.
+        $variants = array_unique(array_filter([
+            $grossAmount,
+            is_numeric($grossAmount) ? (string) (int) round((float) $grossAmount) : null,
+            is_numeric($grossAmount) ? number_format((float) $grossAmount, 2, '.', '') : null,
+        ], fn ($value) => $value !== null));
+
+        foreach ($keys as $key) {
+            foreach ($variants as $amount) {
+                $expected = hash('sha512', $orderId.$statusCode.$amount.$key);
+
+                if (hash_equals($expected, $signature)) {
+                    return;
+                }
+            }
         }
+
+        Log::warning('Signature webhook tidak cocok untuk '.$orderId, [
+            'status_code' => $statusCode,
+            'gross_amount' => $grossAmount,
+            'received_signature' => $signature,
+            'expected_signature' => hash('sha512', $orderId.$statusCode.$grossAmount.$keys[0]),
+            'server_key_length' => strlen($keys[0]),
+            'keys_checked' => count($keys),
+        ]);
+
+        throw new InvalidWebhookSignatureException();
     }
 
     /** Terjemahkan `payment_type` Midtrans ke enum kontrak §6.8. */

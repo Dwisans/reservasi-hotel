@@ -77,6 +77,18 @@ class RoomController extends Controller
 
                 $roomType->total_price = array_sum(array_column($roomType->rate_breakdown, 'price')) * $rooms;
 
+                // Nomor & lantai unit fisik yang masih kosong, agar katalog
+                // menampilkan data yang sama dengan tape chart.
+                $roomType->available_rooms = $availability
+                    ->getAvailablePhysicalRooms($roomType->id, $filters['check_in_date'], $filters['check_out_date'])
+                    ->take($roomType->available_units)
+                    ->map(fn ($room) => [
+                        'floor' => (int) $room->floor,
+                        'room_number' => $room->room_number,
+                    ])
+                    ->values()
+                    ->all();
+
                 return $roomType;
             });
         }
@@ -103,7 +115,10 @@ class RoomController extends Controller
         $filters = $request->validate([
             'check_in_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out_date' => ['nullable', 'date_format:Y-m-d', 'after:check_in_date'],
+            'rooms' => ['nullable', 'integer', 'min:1', 'max:5'],
         ]);
+
+        $rooms = max(1, (int) ($filters['rooms'] ?? 1));
 
         // $rateBreakdown kosong = sidebar booking belum memilih tanggal.
         $hasDates = isset($filters['check_in_date'], $filters['check_out_date']);
@@ -121,10 +136,25 @@ class RoomController extends Controller
             )
             : null;
 
+        // Unit fisik yang masih kosong (lantai + nomor) agar selaras tape chart.
+        $availableRooms = $hasDates
+            ? $availability
+                ->getAvailablePhysicalRooms($roomType->id, $filters['check_in_date'], $filters['check_out_date'])
+                ->take((int) $availableUnits)
+                ->map(fn ($room) => [
+                    'floor' => (int) $room->floor,
+                    'room_number' => $room->room_number,
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return view('landing.rooms.show', [
             'roomType' => $roomType,
             'rateBreakdown' => $rateBreakdown,
             'availableUnits' => $availableUnits,
+            'availableRooms' => $availableRooms,
+            'rooms' => $rooms,
             'filters' => $filters,
         ]);
     }

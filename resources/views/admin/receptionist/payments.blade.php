@@ -18,8 +18,8 @@
         <div class="hk-pg-header pt-7">
             <div class="d-flex flex-wrap justify-content-between align-items-end">
                 <div>
-                    <h1 class="pg-title">Verifikasi Pembayaran Manual</h1>
-                    <p>Periksa bukti transfer, setujui untuk mengonfirmasi booking, atau tolak dengan alasan.</p>
+                    <h1 class="pg-title">Verifikasi Pembayaran Cash/Offline</h1>
+                    <p>Pembayaran yang dicatat staf (walk-in, cash di resepsionis). Periksa bukti jika ada, setujui atau tolak.</p>
                 </div>
             </div>
         </div>
@@ -48,6 +48,7 @@
                                     <th>Tamu</th>
                                     <th>Nominal</th>
                                     <th>Metode</th>
+                                    <th>Tipe</th>
                                     <th>Diunggah</th>
                                     <th>Status</th>
                                     <th class="text-end">Aksi</th>
@@ -63,13 +64,22 @@
                                         </td>
                                         <td class="fw-medium">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                                         <td class="fs-7">{{ $methodLabels[$payment->payment_method] ?? $payment->payment_method }}</td>
+                                        <td class="fs-7">
+                                            <span class="badge {{ $payment->payment_type === 'gateway' ? 'bg-info' : 'bg-secondary' }}">
+                                                {{ $payment->payment_type === 'gateway' ? 'Gateway' : 'Manual' }}
+                                            </span>
+                                        </td>
                                         <td class="fs-7">{{ $payment->created_at->translatedFormat('d M Y H:i') }}</td>
                                         <td><x-status-badge :status="$payment->status" /></td>
                                         <td class="text-end">
-                                            <button type="button" class="btn btn-sm btn-outline-primary"
-                                                data-bs-toggle="modal" data-bs-target="#pay{{ $payment->id }}">
-                                                {{ $payment->status === 'pending' ? 'Tinjau' : 'Detail' }}
-                                            </button>
+                                            @if ($payment->payment_type === 'manual' && $payment->status === 'pending')
+                                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                                    data-bs-toggle="modal" data-bs-target="#pay{{ $payment->id }}">
+                                                    Tinjau
+                                                </button>
+                                            @else
+                                                <span class="text-muted fs-7">Riwayat</span>
+                                            @endif
                                         </td>
                                     </tr>
                                 @empty
@@ -148,7 +158,7 @@
                                 class="fs-7 d-inline-block mt-2">Buka bukti di tab baru &rarr;</a>
                         @endif
 
-                        @if ($payment->status === 'pending')
+                        @if ($payment->payment_type === 'manual' && $payment->status === 'pending')
                             <hr>
                             <div class="row g-3">
                                 <div class="col-md-6">

@@ -59,6 +59,20 @@
             @endforeach
         </div>
 
+        {{-- Lantai & nomor unit yang masih kosong (selaras dengan tape chart). --}}
+        @if ($available !== null && !empty($roomType->available_rooms))
+            @php($roomsByFloor = collect($roomType->available_rooms)->groupBy('floor'))
+            <div class="fs-13 text-muted mb-3">
+                @foreach ($roomsByFloor as $floor => $units)
+                    <div>
+                        <i class="icofont-building me-1 id-color"></i>
+                        Lantai {{ $floor }}:
+                        <span class="text-dark">{{ $units->pluck('room_number')->join(', ') }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+
         <div class="mt-auto">
             @if ($breakdown !== [])
                 <div class="fs-13 text-muted">Total {{ count($breakdown) }} malam</div>

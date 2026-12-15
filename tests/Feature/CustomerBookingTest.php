@@ -66,6 +66,48 @@ class CustomerBookingTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_checkout_ditolak_saat_kuota_kamar_habis(): void
+    {
+        // Satu-satunya unit sudah dipakai booking aktif pada tanggal yang sama.
+        $this->bookingFor($this->owner, Booking::STATUS_CONFIRMED);
+
+        $this->actingAs($this->owner)
+            ->get(route('booking.checkout', [
+                'room_type_id' => $this->roomType->id,
+                'check_in_date' => '2026-12-10',
+                'check_out_date' => '2026-12-12',
+                'rooms' => 1,
+            ]))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+    }
+
+    public function test_checkout_menampilkan_pratinjau_harga_dari_server(): void
+    {
+        $response = $this->actingAs($this->owner)
+            ->get(route('booking.checkout', [
+                'room_type_id' => $this->roomType->id,
+                'check_in_date' => '2026-12-10',
+                'check_out_date' => '2026-12-12',
+                'rooms' => 1,
+            ]));
+
+        $response->assertOk()
+            ->assertSee('Ringkasan Biaya')
+            ->assertSee('sum-total', false)
+            // Pratinjau memakai endpoint server, bukan hitungan klien.
+            ->assertSee('price-quote', false);
+
+        // Regresi: script di luar @section ter-echo sebelum <!DOCTYPE sehingga
+        // elemen belum ada dan pratinjau harga tidak pernah terpasang.
+        $html = $response->getContent();
+        $this->assertGreaterThan(
+            stripos($html, '<!DOCTYPE'),
+            strpos($html, 'quoteUrl'),
+            'Script pratinjau harga harus berada di dalam layout (setelah DOM).'
+        );
+    }
+
     public function test_tamu_lain_tidak_bisa_membuka_booking(): void
     {
         $booking = $this->bookingFor($this->owner);

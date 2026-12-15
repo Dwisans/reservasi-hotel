@@ -42,7 +42,11 @@ class AvailabilityService
         CarbonInterface|string $checkOut,
         ?int $excludeBookingId = null
     ): int {
-        $totalRooms = Room::where('room_type_id', $roomTypeId)->count();
+        // Kamar berstatus maintenance tidak dapat dijual, jadi tidak dihitung
+        // sebagai unit yang tersedia (selaras dengan getAvailablePhysicalRooms).
+        $totalRooms = Room::where('room_type_id', $roomTypeId)
+            ->where('status', '!=', Room::STATUS_MAINTENANCE)
+            ->count();
 
         return max(0, $totalRooms - $this->bookedUnits($roomTypeId, $checkIn, $checkOut, $excludeBookingId));
     }

@@ -88,56 +88,30 @@
                             {{-- Metode pembayaran --}}
                             @if ($booking->status === 'pending_payment')
                                 <div class="bg-white rounded-1 p-4 shadow-soft">
-                                    <h5 class="mb-3">Metode Pembayaran</h5>
+                                    <h5 class="mb-3">Pembayaran</h5>
 
-                                    <div class="alert alert-light border fs-14">
-                                        <strong>Pembayaran otomatis (gateway)</strong> belum diaktifkan pada demo ini.
-                                        Silakan gunakan transfer manual di bawah.
-                                    </div>
-
-                                    <h6 class="mb-2">Transfer Manual</h6>
-                                    <p class="fs-14 text-muted">
-                                        Transfer sesuai nominal <strong>Rp {{ number_format($amountDue, 0, ',', '.') }}</strong>
-                                        ke rekening hotel, lalu unggah bukti di bawah.
-                                    </p>
-
-                                    <form action="{{ route('payment.upload', $booking->booking_code) }}" method="POST"
-                                        enctype="multipart/form-data">
-                                        @csrf
-                                        <div class="row g-3">
-                                            <div class="col-md-6">
-                                                <label for="sender_name" class="fw-600 fs-14 mb-1 d-block">Nama pengirim</label>
-                                                <input type="text" id="sender_name" name="sender_name"
-                                                    class="form-control @error('sender_name') is-invalid @enderror"
-                                                    value="{{ old('sender_name', $booking->customer_name) }}" required>
-                                                @error('sender_name')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-                                            <div class="col-md-6">
-                                                <label for="sender_bank" class="fw-600 fs-14 mb-1 d-block">Bank asal</label>
-                                                <input type="text" id="sender_bank" name="sender_bank"
-                                                    class="form-control @error('sender_bank') is-invalid @enderror"
-                                                    value="{{ old('sender_bank') }}" required>
-                                                @error('sender_bank')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
-                                            <div class="col-12">
-                                                <label for="proof_file" class="fw-600 fs-14 mb-1 d-block">Bukti transfer
-                                                    (JPG/PNG/PDF, maks 5 MB)</label>
-                                                <input type="file" id="proof_file" name="proof_file"
-                                                    class="form-control @error('proof_file') is-invalid @enderror"
-                                                    accept=".jpg,.jpeg,.png,.pdf" required>
-                                                @error('proof_file')
-                                                    <div class="invalid-feedback">{{ $message }}</div>
-                                                @enderror
-                                            </div>
+                                    @if ($gatewayError)
+                                        <div class="alert alert-danger border fs-14">
+                                            <strong>Gateway belum dikonfigurasi.</strong><br>
+                                            {{ $gatewayError }}<br>
+                                            Hubungi administrator untuk mengaktifkan pembayaran online.
                                         </div>
-                                        <button type="submit" class="btn-main fx-slide w-100 mt-3">
-                                            <span>Kirim Bukti</span>
-                                        </button>
-                                    </form>
+                                    @elseif ($gatewayData && $gatewayData->redirect_url)
+                                        <p class="fs-14 text-muted mb-3">
+                                            Nominal: <strong class="text-dark">Rp {{ number_format($amountDue, 0, ',', '.') }}</strong><br>
+                                            Pilih metode pembayaran (Virtual Account, QRIS, E-Wallet) di halaman gateway.
+                                        </p>
+                                        <a href="{{ $gatewayData->redirect_url }}" class="btn-main fx-slide w-100" target="_blank">
+                                            <span>Bayar Sekarang</span>
+                                        </a>
+                                        <p class="fs-13 text-muted mt-2 mb-0">
+                                            Halaman pembayaran akan terbuka di tab baru. Setelah selesai, kembali ke sini untuk melihat status.
+                                        </p>
+                                    @else
+                                        <div class="alert alert-info border fs-14 mb-0">
+                                            Transaksi pembayaran sedang diproses. Silakan tunggu atau muat ulang halaman.
+                                        </div>
+                                    @endif
                                 </div>
                             @elseif ($booking->status === 'waiting_verification')
                                 <div class="alert alert-info">

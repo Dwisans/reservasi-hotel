@@ -59,17 +59,25 @@
                                     <tr>
                                         <th class="tape-room-col">
                                             <div class="fw-medium">{{ $room->room_number }}</div>
-                                            <div class="fs-8 text-muted">{{ $room->roomType?->name }}</div>
+                                            <div class="fs-8 text-muted">Lantai {{ $room->floor }} · {{ $room->roomType?->name }}</div>
                                         </th>
                                         @foreach ($dates as $date)
-                                            @php($booking = $cells[$room->id][$date->toDateString()] ?? null)
+                                            @php
+                                                $booking = $cells[$room->id][$date->toDateString()] ?? null;
+                                                $provisionals = $provisionalCells[$room->room_type_id][$date->toDateString()] ?? [];
+                                            @endphp
                                             <td class="tape-cell p-1">
                                                 @if ($booking)
                                                     <div class="rounded text-truncate px-1 py-1" style="{{ $cellStyle[$booking->status] ?? 'background:#f1f3f5' }};font-size:11px"
                                                         title="{{ $booking->customer_name }} · {{ $booking->booking_code }}">
                                                         {{ \Illuminate\Support\Str::limit($booking->customer_name, 14) }}
                                                     </div>
-                                                @else
+                                                @elseif (count($provisionals) > 0)
+                                                    <div class="rounded text-truncate px-1 py-1 border border-dashed" style="border-style:dashed!important;border-color:#ffc107!important;background:#fff9e6;color:#664d03;font-size:11px"
+                                                        title="{{ count($provisionals) }} booking belum dialokasikan">
+                                                        {{ count($provisionals) }} Provis.
+                                                    </div>
+                                                @elseif ($room->status !== 'maintenance')
                                                     <a href="{{ route('staff.walk-in.create', [
                                                             'room_id' => $room->id,
                                                             'room_type_id' => $room->room_type_id,
@@ -77,6 +85,8 @@
                                                             'check_out_date' => $date->copy()->addDay()->toDateString(),
                                                         ]) }}"
                                                         class="d-block text-center text-muted text-decoration-none" title="Walk-in kamar ini">&plus;</a>
+                                                @else
+                                                    <span class="d-block text-center text-muted" title="Kamar sedang diperbaiki">&mdash;</span>
                                                 @endif
                                             </td>
                                         @endforeach

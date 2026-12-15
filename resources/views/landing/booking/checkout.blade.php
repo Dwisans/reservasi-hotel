@@ -5,10 +5,6 @@
         $nights = count($priceBreakdown->nights);
         $rooms = (int) ($filters['rooms'] ?? 1);
         $adults = (int) ($filters['adults'] ?? 1);
-        // Rasio pajak dari breakdown backend agar preview JS memakai angka yang sama.
-        $taxRate = $priceBreakdown->subtotal > 0
-            ? $priceBreakdown->taxAmount / $priceBreakdown->subtotal
-            : 0;
         $selectedAddons = old('addons', []);
         $currentScheme = old('payment_scheme', $booking->payment_scheme ?? 'full');
         $bookForOther = (bool) old('book_for_other', false);
@@ -244,120 +240,159 @@
             </div>
         </section>
     </main>
-@endsection
 
 <script>
-    // Preview biaya di sisi klien. Angka final tetap dihitung BookingService.
+    // Pratinjau biaya memakai endpoint price-quote yang sama dengan PricingService,
+    // sehingga total yang terlihat sebelum memesan identik dengan total final.
     (function () {
-            var subtotal = {{ (float) $priceBreakdown->subtotal }};
-            var taxRate = {{ (float) $taxRate }};
-            var discount = {{ (float) $priceBreakdown->discountAmount }};
+        var quoteUrl = '{{ route('api.price-quote') }}';
+        try {
+            quoteUrl = new URL(quoteUrl, window.location.origin).pathname;
+        } catch (e) {
+            quoteUrl = '/api/price-quote';
+        }
 
-            function rupiah(value) {
-                return 'Rp ' + Math.round(value).toLocaleString('id-ID');
-            }
+        var form = document.getElementById('checkout-form');
+        var voucherInput = document.getElementById('voucher_code');
+        var message = document.getElementById('voucher-message');
+        var submitButton = document.getElementById('submit-booking');
+        var debounceTimer = null;
 
-            function compute() {
-                var addonTotal = 0;
+        var baseParams = {
+            room_type_id: '{{ $roomType->id }}',
+            check_in_date: '{{ $filters['check_in_date'] }}',
+            check_out_date: '{{ $filters['check_out_date'] }}',
+            rooms: '{{ $rooms }}',
+            adults: '{{ $adults }}',
+        };
 
-                document.querySelectorAll('[data-addon-price]').forEach(function (input) {
-                    var qty = parseInt(input.value || '0', 10);
-                    if (qty > 0) {
-                        addonTotal += parseFloat(input.dataset.addonPrice)
-                            * parseFloat(input.dataset.addonMultiplier) * qty;
-                    }
-                });
+        function rupiah(value) {
+            return 'Rp ' + Math.round(Number(value) || 0).toLocaleString('id-ID');
+        }
 
-                var taxable = Math.max(0, subtotal + addonTotal - discount);
-                var tax = taxable * taxRate;
-                var total = taxable + tax;
-                var scheme = document.querySelector('input[name="payment_scheme"]:checked').value;
-                var due = scheme === 'dp_50' ? total / 2 : total;
+        function setText(id, value) {
+            var el = document.getElementById(id);
+            if (el) el.textContent = value;
+        }
 
-                document.getElementById('sum-addons').textContent = rupiah(addonTotal);
-                document.getElementById('sum-discount').textContent = '− ' + rupiah(discount);
-                document.getElementById('sum-tax').textContent = rupiah(tax);
-                document.getElementById('sum-total').textContent = rupiah(total);
-                document.getElementById('sum-due').textContent = rupiah(due);
-                document.getElementById('sum-remaining').textContent = rupiah(total - due);
-            }
+        function selectedAddons() {
+            var result = {};
 
-            document.querySelectorAll('[data-addon-price], input[name="payment_scheme"]')
-                .forEach(function (el) { el.addEventListener('change', compute); });
+            document.querySelectorAll('[data-addon-price]').forEach(function (input) {
+                var qty = parseInt(input.value || '0', 10);
+                if (qty > 0) result[input.name] = qty;
+            });
 
-            // Validasi voucher via JSON endpoint (KONTRAK-DATA §9.2).
-            // Path relatif agar tetap benar meski APP_URL berbeda dengan alamat browser.
-            var voucherEndpoint = '{{ route('api.vouchers.validate') }}';
-            try {
-                voucherEndpoint = new URL(voucherEndpoint, window.location.origin).pathname;
-            } catch (e) {
-                voucherEndpoint = '/api/vouchers/validate';
-            }
+            return result;
+        }
 
-            document.getElementById('apply-voucher').addEventListener('click', function () {
-                var code = document.getElementById('voucher_code').value.trim();
-                var message = document.getElementById('voucher-message');
+        function render(data) {
+            setText('sum-subtotal', rupiah(data.subtotal));
+            setText('sum-addons', rupiah(data.addon_total));
+            setText('sum-discount', '− ' + rupiah(data.discount));
+            setText('sum-tax', rupiah(data.tax));
+            setText('sum-total', rupiah(data.total));
+            setText('sum-due', rupiah(data.dp));
+            setText('sum-remaining', rupiah(data.remaining));
+        }
 
-                if (!code) {
-                    message.className = 'fs-13 mt-2 text-danger';
-                    message.textContent = 'Masukkan kode voucher terlebih dahulu.';
-                    return;
-                }
+        function showVoucher(data) {
+            if (!message) return;
 
-                var addonTotal = 0;
-                document.querySelectorAll('[data-addon-price]').forEach(function (input) {
-                    var qty = parseInt(input.value || '0', 10);
-                    if (qty > 0) {
-                        addonTotal += parseFloat(input.dataset.addonPrice)
-                            * parseFloat(input.dataset.addonMultiplier) * qty;
-                    }
-                });
+            var voucher = data.voucher || {};
+            var valid = !!voucher.valid;
 
-                fetch(voucherEndpoint, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({ code: code, subtotal: subtotal + addonTotal }),
+            message.className = 'fs-13 mt-2 ' + (valid ? 'text-success' : 'text-danger');
+            message.textContent = voucher.message || (valid ? 'Voucher berhasil diterapkan.' : 'Voucher tidak valid.');
+        }
+
+        function refresh(withVoucherMessage) {
+            var params = new URLSearchParams(baseParams);
+            var scheme = document.querySelector('input[name="payment_scheme"]:checked');
+
+            if (scheme) params.set('payment_scheme', scheme.value);
+
+            var code = voucherInput ? voucherInput.value.trim() : '';
+            if (code) params.set('voucher_code', code);
+
+            var addons = selectedAddons();
+            Object.keys(addons).forEach(function (key) {
+                var match = /^addons\[(\d+)\]$/.exec(key);
+                if (match) params.set('addons[' + match[1] + ']', addons[key]);
+            });
+
+            fetch(quoteUrl + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json' },
+            })
+                .then(function (response) {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.json();
                 })
-                    .then(function (response) {
-                        if (!response.ok) {
-                            throw new Error('HTTP ' + response.status);
-                        }
-                        return response.json();
-                    })
-                    .then(function (data) {
-                        if (data.valid) {
-                            discount = data.discount;
-                            message.className = 'fs-13 mt-2 text-success';
-                        } else {
-                            discount = 0;
-                            message.className = 'fs-13 mt-2 text-danger';
-                        }
-
-                        message.textContent = data.message;
-                        compute();
-                    })
-                    .catch(function (error) {
-                        discount = 0;
+                .then(function (data) {
+                    render(data);
+                    if (withVoucherMessage) showVoucher(data);
+                })
+                .catch(function (error) {
+                    if (withVoucherMessage && message) {
                         message.className = 'fs-13 mt-2 text-danger';
                         message.textContent = error && error.message === 'HTTP 419'
                             ? 'Sesi kedaluwarsa. Muat ulang halaman lalu coba lagi.'
-                            : 'Gagal memvalidasi voucher. Coba lagi.';
-                        compute();
-                    });
-            });
+                            : 'Gagal menghitung total. Coba lagi.';
+                    }
+                });
+        }
 
-            // Cegah submit ganda.
-            document.getElementById('checkout-form').addEventListener('submit', function () {
-                var button = document.getElementById('submit-booking');
-                button.disabled = true;
-                button.querySelector('span').textContent = 'Memproses...';
-            });
+        function scheduleRefresh(withVoucherMessage) {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(function () {
+                refresh(withVoucherMessage);
+            }, 250);
+        }
 
-        compute();
+        document.querySelectorAll('[data-addon-price]').forEach(function (input) {
+            input.addEventListener('input', function () {
+                scheduleRefresh(!!(voucherInput && voucherInput.value.trim()));
+            });
+        });
+
+        document.querySelectorAll('input[name="payment_scheme"]').forEach(function (input) {
+            input.addEventListener('change', function () {
+                refresh(false);
+            });
+        });
+
+        if (voucherInput) {
+            voucherInput.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    refresh(true);
+                }
+            });
+        }
+
+        document.getElementById('apply-voucher').addEventListener('click', function () {
+            if (!voucherInput.value.trim()) {
+                message.className = 'fs-13 mt-2 text-danger';
+                message.textContent = 'Masukkan kode voucher terlebih dahulu.';
+                return;
+            }
+
+            refresh(true);
+        });
+
+        // Cegah submit ganda.
+        form.addEventListener('submit', function () {
+            submitButton.disabled = true;
+            submitButton.querySelector('span').textContent = 'Memproses...';
+        });
+
+        // old() input / kode voucher yang sudah diisi: hitung ulang dari server.
+        if (voucherInput && voucherInput.value.trim()) {
+            refresh(true);
+        } else if (Object.keys(selectedAddons()).length > 0) {
+            refresh(false);
+        }
     })();
 </script>
+@endsection
 

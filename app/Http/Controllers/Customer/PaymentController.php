@@ -3,13 +3,10 @@
 namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ManualPaymentRequest;
 use App\Models\Booking;
 use App\Services\PaymentService;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
-use InvalidArgumentException;
 
 /**
  * Halaman pembayaran tamu (route #15–#17).
@@ -18,7 +15,7 @@ use InvalidArgumentException;
 class PaymentController extends Controller
 {
     /** GET /booking/{code}/payment */
-    public function show(string $code): View
+    public function show(string $code, PaymentService $payments): View
     {
         $booking = Booking::with(['details.roomType', 'payments'])
             ->where('booking_code', $code)
@@ -26,42 +23,42 @@ class PaymentController extends Controller
 
         Gate::authorize('view', $booking);
 
+        $gatewayData = null;
+        $gatewayError = null;
+
+        // Online booking pending: siapkan transaksi gateway (selalu segarkan token).
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT) {
+            try {
+                $gatewayData = $payments->createGatewayTransaction($booking);
+            } catch (\RuntimeException $e) {
+                $gatewayError = $e->getMessage();
+            }
+        }
+
         return view('landing.payment.show', [
             'booking' => $booking,
             'payment' => $booking->payments->sortByDesc('id')->first(),
             'expiresAt' => $booking->expires_at,
+            'gatewayData' => $gatewayData,
+            'gatewayError' => $gatewayError,
         ]);
     }
 
-    /** POST /booking/{code}/payment — unggah bukti transfer manual. */
-    public function uploadManual(
-        ManualPaymentRequest $request,
-        string $code,
-        PaymentService $payments
-    ): RedirectResponse {
-        $booking = Booking::where('booking_code', $code)->firstOrFail();
-
-        Gate::authorize('view', $booking);
-
-        try {
-            $payments->submitManualPayment(
-                $booking,
-                $request->file('proof_file'),
-                $request->safe()->only(['sender_name', 'sender_bank'])
-            );
-        } catch (InvalidArgumentException $e) {
-            return back()->withErrors(['proof_file' => $e->getMessage()]);
-        }
-
-        return back()->with('success', 'Bukti pembayaran diterima. Kami akan memverifikasi dalam 1×24 jam.');
-    }
-
     /** GET /booking/{code}/success */
-    public function success(string $code): View
+    public function success(string $code, PaymentService $payments): View
     {
         $booking = Booking::with(['details.roomType'])->where('booking_code', $code)->firstOrFail();
 
         Gate::authorize('view', $booking);
+
+        // Saat redirect kembali dari Midtrans (callbacks.finish), verifikasi
+        // status transaksi ke Midtrans agar booking terkonfirmasi meskipun
+        // webhook belum sampai (mis. ngrok belum dijalankan).
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT) {
+            $payments->checkAndUpdateGatewayStatus($booking);
+            // Muat ulang agar view menampilkan status terbaru (bukan objek lama).
+            $booking->refresh()->load('details.roomType');
+        }
 
         return view('landing.payment.success', ['booking' => $booking]);
     }

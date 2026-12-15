@@ -65,6 +65,7 @@ class RoomTypeController extends Controller
             'roomType' => $roomType,
             'amenities' => Amenity::orderBy('name')->get(),
             'selectedAmenities' => $roomType->amenities()->pluck('amenities.id')->all(),
+            'units' => $roomType->rooms()->orderBy('floor')->orderBy('room_number')->get(),
         ]);
     }
 

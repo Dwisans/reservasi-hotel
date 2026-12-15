@@ -24,7 +24,9 @@ class AdminOperationsTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $receptionist;
+
     private RoomType $roomType;
 
     protected function setUp(): void
@@ -105,6 +107,24 @@ class AdminOperationsTest extends TestCase
         foreach ($routes as [$name, $parameters]) {
             $this->actingAs($this->admin)->get(route($name, $parameters))->assertOk();
         }
+    }
+
+    public function test_daftar_pengguna_menampilkan_tombol_tambah(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Tambah Pengguna');
+    }
+
+    public function test_edit_tipe_kamar_menampilkan_unit_dan_aksi_edit_unit(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('admin.room-types.edit', $this->roomType))
+            ->assertOk()
+            ->assertSee('Unit Kamar')
+            ->assertSee('101')
+            ->assertSee('Edit Unit');
     }
 
     public function test_admin_membuat_tipe_kamar_dan_menolak_slug_duplikat(): void

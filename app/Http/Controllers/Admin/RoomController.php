@@ -44,10 +44,17 @@ class RoomController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        // Prefill tipe kamar saat "Tambah Unit" dipilih dari halaman tipe kamar.
+        $roomTypeId = $request->integer('room_type_id');
+
         return view('admin.master.rooms.form', [
-            'room' => new Room(['status' => Room::STATUS_AVAILABLE, 'floor' => 1]),
+            'room' => new Room([
+                'status' => Room::STATUS_AVAILABLE,
+                'floor' => 1,
+                'room_type_id' => $roomTypeId ?: null,
+            ]),
             'roomTypes' => RoomType::orderBy('name')->get(),
             'statuses' => self::STATUSES,
         ]);

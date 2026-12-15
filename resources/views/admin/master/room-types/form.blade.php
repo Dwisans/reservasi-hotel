@@ -5,6 +5,14 @@
         $isEdit = $roomType->exists;
         $selected = old('amenities', $selectedAmenities);
         $existingImages = $isEdit ? $roomType->images()->orderBy('sort_order')->get() : collect();
+        $units = $units ?? collect();
+        $unitStatusLabels = [
+            'available' => 'Tersedia',
+            'occupied' => 'Terisi',
+            'dirty' => 'Kotor',
+            'cleaning' => 'Dibersihkan',
+            'maintenance' => 'Perbaikan',
+        ];
     @endphp
 
     <div class="container-xxl">
@@ -106,6 +114,56 @@
                                 @endforelse
                             </div>
                         </div>
+
+                        @if ($isEdit)
+                            <div class="card card-border mt-3">
+                                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <h6 class="mb-0">Unit Kamar ({{ $units->count() }})</h6>
+                                    <a href="{{ route('admin.rooms.create', ['room_type_id' => $roomType->id]) }}"
+                                        class="btn btn-primary btn-sm">Tambah Unit</a>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-hover align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Nomor</th>
+                                                    <th class="text-center">Lantai</th>
+                                                    <th>Status</th>
+                                                    <th>Catatan</th>
+                                                    <th class="text-end">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @forelse ($units as $unit)
+                                                    <tr>
+                                                        <td class="fw-medium text-dark">{{ $unit->room_number }}</td>
+                                                        <td class="text-center">{{ $unit->floor }}</td>
+                                                        <td>{{ $unitStatusLabels[$unit->status] ?? $unit->status }}</td>
+                                                        <td class="fs-8 text-muted">
+                                                            {{ \Illuminate\Support\Str::limit($unit->notes, 40) ?: '—' }}
+                                                        </td>
+                                                        <td class="text-end">
+                                                            <a href="{{ route('admin.rooms.edit', $unit) }}"
+                                                                class="btn btn-sm btn-outline-primary">Edit Unit</a>
+                                                        </td>
+                                                    </tr>
+                                                @empty
+                                                    <tr>
+                                                        <td colspan="5" class="text-center text-muted py-3">
+                                                            Belum ada unit fisik untuk tipe kamar ini.
+                                                        </td>
+                                                    </tr>
+                                                @endforelse
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div class="card-footer fs-8 text-muted">
+                                    Nomor &amp; lantai di sini adalah data yang tampil di katalog dan tape chart.
+                                </div>
+                            </div>
+                        @endif
                     </div>
 
                     <div class="col-xl-4">

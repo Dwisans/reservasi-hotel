@@ -102,7 +102,6 @@
             </div>
         </section>
     </main>
-@endsection
 
 @once
     <script>
@@ -181,3 +180,4 @@
         })();
     </script>
 @endonce
+@endsection

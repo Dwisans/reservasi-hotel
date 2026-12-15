@@ -22,6 +22,20 @@ return [
     'midtrans_client_key' => env('MIDTRANS_CLIENT_KEY'),
     'midtrans_is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
 
+    // Key yang dipakai Midtrans untuk menandatangani notifikasi webhook.
+    // Normalnya sama dengan server key. Isi MIDTRANS_SIGNATURE_KEY hanya bila
+    // key penandatangan berbeda dari key pembuat transaksi (mis. key dirotasi);
+    // beberapa key dipisah koma. Server key selalu ikut diuji.
+    'midtrans_signature_keys' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('MIDTRANS_SIGNATURE_KEY', ''))
+    ))),
+
+    // URL publik endpoint webhook. Bila diisi, URL ini dikirim sebagai header
+    // `X-Override-Notification` pada setiap transaksi Snap sehingga notifikasi
+    // tidak bergantung pada setelan dashboard (mis. saat memakai ngrok).
+    'midtrans_notification_url' => env('MIDTRANS_NOTIFICATION_URL'),
+
     // WhatsApp gateway (PRD.md §1, §2.4). Kosong = hanya dicatat ke log.
     'wa_gateway_url' => env('WA_GATEWAY_URL'),
     'wa_gateway_token' => env('WA_GATEWAY_TOKEN'),

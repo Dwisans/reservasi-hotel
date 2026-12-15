@@ -12,6 +12,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Percayai proxy (ngrok/Cloudflare) agar skema HTTPS & host asli
+        // terbaca benar; tanpa ini asset() menghasilkan URL http:// dan
+        // browser memblokir CSS/JS (mixed content) saat diakses via ngrok.
+        $middleware->trustProxies(at: '*');
+
         // Alias `role` dipakai seluruh route panel staf (KONTRAK-ROUTING §1).
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,

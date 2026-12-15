@@ -29,6 +29,7 @@ class Payment extends Model
     protected $fillable = [
         'booking_id', 'transaction_id', 'payment_type', 'payment_method',
         'amount', 'proof_file', 'status', 'verified_by', 'verified_at', 'notes',
+        'snap_token', 'snap_order_id', 'snap_redirect_url',
     ];
 
     protected function casts(): array

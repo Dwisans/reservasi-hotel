@@ -8,6 +8,7 @@ use App\Http\Requests\StoreBookingRequest;
 use App\Models\Addon;
 use App\Models\Booking;
 use App\Models\RoomType;
+use App\Services\AvailabilityService;
 use App\Services\BookingService;
 use App\Services\PricingService;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,7 @@ class BookingController extends Controller
      * GET /booking/checkout — membaca pilihan dari session
      * (`selected_room_type`, tanggal, jumlah tamu) yang diisi halaman detail.
      */
-    public function checkout(Request $request, PricingService $pricing): View|RedirectResponse
+    public function checkout(Request $request, PricingService $pricing, AvailabilityService $availability): View|RedirectResponse
     {
         $roomTypeId = $request->session()->get('selected_room_type') ?? $request->integer('room_type_id');
         $checkIn = $request->session()->get('check_in_date') ?? $request->input('check_in_date');
@@ -42,6 +43,30 @@ class BookingController extends Controller
         }
 
         $roomType = RoomType::with(['amenities', 'images', 'seasonalPrices'])->findOrFail($roomTypeId);
+
+        abort_unless($roomType->is_active, 404);
+
+        // Jangan biarkan checkout berjalan untuk tanggal/kapasitas yang mustahil
+        // atau saat kuota sudah habis (kamar penuh tidak bisa dipesan).
+        if (! $availability->isDateRangeValid($checkIn, $checkOut)) {
+            return redirect()
+                ->route('rooms.show', ['roomType' => $roomType->slug])
+                ->with('error', 'Tanggal menginap tidak valid. Pilih tanggal check-in dan check-out yang benar.');
+        }
+
+        $availableUnits = $availability->checkAvailability($roomType->id, $checkIn, $checkOut);
+
+        if ($availableUnits < $rooms) {
+            return redirect()
+                ->route('rooms.show', ['roomType' => $roomType->slug] + [
+                    'check_in_date' => $checkIn,
+                    'check_out_date' => $checkOut,
+                    'rooms' => $rooms,
+                ])
+                ->with('error', $availableUnits === 0
+                    ? 'Kamar untuk tanggal tersebut sudah habis. Silakan pilih tanggal lain.'
+                    : 'Kamar untuk tanggal tersebut hanya tersisa '.$availableUnits.' unit. Kurangi jumlah kamar.');
+        }
 
         $priceBreakdown = $pricing->calculateBookingTotal(
             roomType: $roomType,
@@ -70,6 +95,7 @@ class BookingController extends Controller
             'booking' => $booking,
             'roomType' => $roomType,
             'priceBreakdown' => $priceBreakdown,
+            'availableUnits' => $availableUnits,
             'addons' => Addon::where('is_active', true)->orderBy('name')->get(),
             'filters' => [
                 'check_in_date' => $checkIn,

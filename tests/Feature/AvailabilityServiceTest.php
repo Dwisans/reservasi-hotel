@@ -19,13 +19,14 @@ class AvailabilityServiceTest extends TestCase
     use RefreshDatabase;
 
     private AvailabilityService $availability;
+
     private RoomType $roomType;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->availability = new AvailabilityService();
+        $this->availability = new AvailabilityService;
         $this->roomType = RoomType::create([
             'name' => 'Standard', 'slug' => 'standard-'.uniqid(),
             'base_price' => 300000, 'weekend_price' => 400000,
@@ -56,6 +57,17 @@ class AvailabilityServiceTest extends TestCase
         $this->booking('2026-12-10', '2026-12-12', status: Booking::STATUS_CANCELLED);
         $this->booking('2026-12-10', '2026-12-12', status: Booking::STATUS_EXPIRED);
 
+        $this->assertSame(2, $this->availability->checkAvailability($this->roomType->id, '2026-12-10', '2026-12-12'));
+    }
+
+    public function test_kamar_maintenance_tidak_dihitung_sebagai_kuota(): void
+    {
+        Room::create([
+            'room_type_id' => $this->roomType->id, 'room_number' => '103',
+            'floor' => 1, 'status' => Room::STATUS_MAINTENANCE,
+        ]);
+
+        // Hanya dua kamar yang bisa dijual; kamar perbaikan tidak menambah kuota.
         $this->assertSame(2, $this->availability->checkAvailability($this->roomType->id, '2026-12-10', '2026-12-12'));
     }
 

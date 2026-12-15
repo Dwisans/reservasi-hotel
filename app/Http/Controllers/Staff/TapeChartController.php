@@ -49,7 +49,10 @@ class TapeChartController extends Controller
         // cells[room_id][Y-m-d] = Booking untuk kamar yang sudah dialokasikan.
         $cells = [];
 
-        // unassigned[room_type_id][Y-m-d][] = Booking yang belum punya nomor kamar.
+        // provisionalCells[room_type_id][Y-m-d] = Array of Bookings yang belum punya nomor kamar.
+        $provisionalCells = [];
+
+        // unassigned[room_type_id][Y-m-d][] = Booking yang belum punya nomor kamar (untuk tabel bawah).
         $unassigned = [];
 
         foreach ($bookings as $booking) {
@@ -63,6 +66,7 @@ class TapeChartController extends Controller
 
                     if ($detail->room_id === null) {
                         $unassigned[$detail->room_type_id][$key][] = $booking;
+                        $provisionalCells[$detail->room_type_id][$key][] = $booking;
                     } else {
                         $cells[$detail->room_id][$key] = $booking;
                     }
@@ -81,6 +85,7 @@ class TapeChartController extends Controller
             'start' => $start,
             'end' => $end,
             'cells' => $cells,
+            'provisionalCells' => $provisionalCells,
             'unassigned' => $unassigned,
             'unassignedRoomTypes' => $unassignedRoomTypes,
         ]);

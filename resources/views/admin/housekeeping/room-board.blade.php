@@ -22,7 +22,22 @@
             'maintenance' => [['status' => 'available', 'label' => 'Selesai Perbaikan', 'class' => 'btn-success']],
             'occupied' => [],
         ];
-    @endphp
+
+            $today = now()->toDateString();
+            $checkInToday = [];
+            $checkOutToday = [];
+            foreach (\App\Models\BookingDetail::with('booking')
+                ->join('bookings', 'bookings.id', '=', 'booking_details.booking_id')
+                ->whereNotNull('booking_details.room_id')
+                ->get() as $detail) {
+                if ($detail->booking->check_in_date === $today) {
+                    $checkInToday[$detail->room_id][] = $detail->booking;
+                }
+                if ($detail->booking->check_out_date === $today) {
+                    $checkOutToday[$detail->room_id][] = $detail->booking;
+                }
+            }
+        @endphp
 
     <div class="container-xxl">
         <div class="hk-pg-header pt-7">
@@ -60,7 +75,24 @@
                         </a>
                     </div>
                 @endforeach
-            </div>
+                    {{-- Ringkasan kedatangan & keberangkatan hari ini --}}
+                    <div class="col">
+                        <div class="card card-border mb-0 text-center border-success">
+                            <div class="card-body py-3">
+                                <div class="fs-7 text-muted text-success">Check-in Hari Ini</div>
+                                <div class="fs-4 fw-medium text-success">{{ count($checkInToday) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="card card-border mb-0 text-center border-danger">
+                            <div class="card-body py-3">
+                                <div class="fs-7 text-muted text-danger">Check-out Hari Ini</div>
+                                <div class="fs-4 fw-medium text-danger">{{ count($checkOutToday) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
             {{-- Grid per lantai --}}
             @forelse ($roomsByFloor as $floor => $rooms)
@@ -75,6 +107,27 @@
                                             <div>
                                                 <div class="fs-4 fw-medium text-dark lh-1">{{ $room->room_number }}</div>
                                                 <div class="fs-8 text-muted">{{ $room->roomType?->name }}</div>
+                                                {{-- Info tamu saat kamar terisi --}}
+                                                @php($occupant = $occupiedBookings[$room->id] ?? null)
+                                                @if ($occupant && $room->status === 'occupied')
+                                                    <div class="mt-1 fs-7 text-primary">
+                                                        <span class="badge bg-primary text-white">{{ count($occupant) }} Tamu</span>
+                                                        @foreach ($occupant as $detail)
+                                                            <div class="fs-8 text-truncate">
+                                                                {{ $detail->booking?->customer_name }} · {{ $detail->booking?->booking_code }}
+                                                            </div>
+                                                        @endforeach
+                                                        @if (isset($checkOutToday[$room->id]) && count($checkOutToday[$room->id]) > 0)
+                                                            <div class="fs-8 text-warning">
+                                                                {{ count($checkOutToday[$room->id]) }} check-out hari ini
+                                                            </div>
+                                                        @endif
+                                                    </div>
+                                                @elseif ($room->status === 'available')
+                                                    <div class="fs-8 text-success">
+                                                        Kamar kembali ke katalog setelah status tersedia.
+                                                    </div>
+                                                @endif
                                             </div>
                                             <div data-room-badge>
                                                 <x-status-badge :status="$room->status" />
