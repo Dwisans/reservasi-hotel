@@ -312,4 +312,46 @@ class StaffOperationsTest extends TestCase
         $this->actingAs($guest)->get(route('staff.payments.proof', $payment))->assertForbidden();
         $this->actingAs($this->receptionist)->get(route('staff.payments.proof', $payment))->assertOk();
     }
+
+    public function test_housekeeping_laporan_kerusakan_menyimpan_dan_membersihkan_catatan_kamar(): void
+    {
+        $this->actingAs($this->housekeeping)
+            ->patchJson(route('staff.housekeeping.status', $this->room101), [
+                'status' => Room::STATUS_MAINTENANCE,
+                'notes' => 'AC tidak dingin',
+            ])
+            ->assertOk();
+
+        $this->room101->refresh();
+        $this->assertSame(Room::STATUS_MAINTENANCE, $this->room101->status);
+        $this->assertSame('AC tidak dingin', $this->room101->notes);
+
+        $this->actingAs($this->housekeeping)
+            ->patchJson(route('staff.housekeeping.status', $this->room101), [
+                'status' => Room::STATUS_AVAILABLE,
+            ])
+            ->assertOk();
+
+        $this->room101->refresh();
+        $this->assertSame(Room::STATUS_AVAILABLE, $this->room101->status);
+        $this->assertNull($this->room101->notes);
+    }
+
+    public function test_papan_housekeeping_menghitung_checkin_dan_checkout_hari_ini(): void
+    {
+        $booking = $this->confirmedBooking([
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+        ]);
+
+        $this->bookings->checkIn($booking, $this->room101, [], $this->receptionist->id);
+
+        $response = $this->actingAs($this->housekeeping)
+            ->get(route('staff.housekeeping.index'))
+            ->assertOk();
+
+        $checkInToday = $response->viewData('checkInToday');
+        $this->assertArrayHasKey($this->room101->id, $checkInToday);
+        $this->assertCount(1, $checkInToday[$this->room101->id]);
+    }
 }
