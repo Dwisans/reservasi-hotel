@@ -24,6 +24,7 @@ class ReportController extends Controller
         [$from, $to, $roomTypeId] = $this->filters($request);
 
         $summary = $this->reports->summary($from, $to, $roomTypeId);
+        $insights = $this->reports->businessInsights($from, $to, $roomTypeId);
         $daily = $this->reports->dailyRevenue($from, $to, $roomTypeId);
         $occupancy = $this->reports->occupancyRate($from, $to, $roomTypeId);
         $byRoomType = $this->reports->revenueByRoomType($from, $to);
@@ -34,6 +35,7 @@ class ReportController extends Controller
             'roomTypeId' => $roomTypeId,
             'roomTypes' => RoomType::orderBy('name')->get(),
             'summary' => $summary,
+            'insights' => $insights,
             'daily' => $daily,
             'occupancy' => $occupancy,
             'byRoomType' => $byRoomType,
@@ -94,15 +96,27 @@ class ReportController extends Controller
         $report = $this->reports->forExport($from, $to, $roomTypeId);
 
         $rows = [
-            ['Laporan Hotel Nusantara'],
+            ['Laporan The Manuk'],
             ['Periode', $from->format('d/m/Y').' - '.$to->format('d/m/Y')],
             ['Tipe kamar', $report['room_type'] ?? 'Semua tipe'],
             [],
             ['Ringkasan'],
             ['Total Pendapatan (Rp)', $report['summary']['revenue']],
+            ['Pendapatan Kamar (Rp)', $report['summary']['room_revenue']],
+            ['Pendapatan Layanan Tambahan (Rp)', $report['summary']['addon_revenue']],
+            ['Pajak & Layanan (Rp)', $report['summary']['tax_revenue']],
+            ['Total Diskon Voucher (Rp)', $report['summary']['discount_total']],
+            ['Biaya Tambahan Check-out (Rp)', $report['summary']['extra_revenue']],
+            ['Pengembalian Dana Selesai (Rp)', $report['summary']['refund_completed_total'] ?? 0],
+            ['Menunggu Transfer Refund (Rp)', $report['summary']['refund_pending_total'] ?? 0],
+            ['ADR - Rata-rata Tarif Harian (Rp)', $report['summary']['adr']],
+            ['RevPAR - Pendapatan per Unit Tersedia (Rp)', $report['summary']['revpar']],
             ['Jumlah Reservasi', $report['summary']['bookings']],
             ['Okupansi Rata-rata (%)', $report['summary']['occupancy']],
             ['Rata-rata Lama Menginap (malam)', $report['summary']['avg_nights']],
+            ['Tingkat Pembatalan (%)', $report['insights']['cancellations']['rate_pct']],
+            ['Booking Online (jumlah)', $report['insights']['channels']['online']['count']],
+            ['Booking Walk-in (jumlah)', $report['insights']['channels']['walk_in']['count']],
             [],
             ['Pendapatan Harian'],
             ['Tanggal', 'Pendapatan (Rp)', 'Reservasi'],
@@ -114,10 +128,10 @@ class ReportController extends Controller
 
         $rows[] = [];
         $rows[] = ['Pendapatan per Tipe Kamar'];
-        $rows[] = ['Tipe Kamar', 'Pendapatan (Rp)', 'Kamar Terjual (malam)', 'Reservasi'];
+        $rows[] = ['Tipe Kamar', 'Pendapatan (Rp)', 'Kamar Terjual (malam)', 'ADR (Rp)', 'Kontribusi (%)', 'Reservasi'];
 
         foreach ($report['by_room_type'] as $row) {
-            $rows[] = [$row['room_type'], $row['revenue'], $row['room_nights'], $row['bookings']];
+            $rows[] = [$row['room_type'], $row['revenue'], $row['room_nights'], $row['adr'], $row['share_pct'], $row['bookings']];
         }
 
         return $rows;

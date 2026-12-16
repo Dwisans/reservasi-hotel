@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Checkout Pemesanan — Hotel Nusantara')
+@section('title', 'Checkout Pemesanan — The Manuk')
 
 @section('content')
     @php
@@ -43,7 +43,7 @@
                     <span class="hn-step-pill is-done"><i class="icofont-check-circled"></i>1. Pilih Kamar</span>
                     <span class="hn-step-pill is-current"><i class="icofont-edit"></i>2. Data &amp; Layanan</span>
                     <span class="hn-step-pill"><i class="icofont-credit-card"></i>3. Pembayaran</span>
-                    <span class="hn-step-pill"><i class="icofont-ticket"></i>4. E-Voucher</span>
+                    <span class="hn-step-pill"><i class="icofont-file-document"></i>4. Invoice</span>
                 </div>
 
                 @if (session('error'))
@@ -98,6 +98,39 @@
                                         </div>
                                     </div>
                                 </div>
+
+                                @if (isset($availableRooms) && $availableRooms->isNotEmpty())
+                                    <div class="border-top mt-3 pt-3">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+                                            <span class="fw-600 fs-14 text-dark">
+                                                <i class="icofont-key me-1 id-color"></i>Pilih Nomor Kamar ({{ $rooms }} unit)
+                                            </span>
+                                            <small class="text-muted">Kamar tersedia pada kategori {{ $roomType->name }}</small>
+                                        </div>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @foreach ($availableRooms as $unit)
+                                                @php
+                                                    $selectable = (bool) ($unit['is_selectable'] ?? true);
+                                                @endphp
+                                                <label class="hn-choice-card py-2 px-3 fs-13 mb-0 d-inline-flex align-items-center gap-2 {{ $selectable ? '' : 'bg-light opacity-50' }}"
+                                                    style="{{ $selectable ? '' : 'cursor: not-allowed;' }}">
+                                                    <input type="{{ $rooms === 1 ? 'radio' : 'checkbox' }}" class="form-check-input mt-0 checkout-room-checkbox"
+                                                        name="room_ids[]" value="{{ $unit['id'] }}"
+                                                        @disabled(!$selectable)
+                                                        @checked($selectable && in_array((int) $unit['id'], $selectedRoomIds ?? [], true))>
+                                                    <span class="fw-600 text-dark">Kamar {{ $unit['room_number'] }}</span>
+                                                    <small class="text-muted">(Lt. {{ $unit['floor'] }})</small>
+                                                    @if (!$selectable && !empty($unit['unavailable_reason']))
+                                                        <span class="badge bg-secondary fs-11 fw-normal">{{ $unit['unavailable_reason'] }}</span>
+                                                    @endif
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                        @error('room_ids')
+                                            <div class="text-danger fs-13 mt-2">{{ $message }}</div>
+                                        @enderror
+                                    </div>
+                                @endif
                             </div>
 
                             {{-- Langkah 2: data pemesan --}}
@@ -291,6 +324,9 @@
         </section>
     </main>
 
+@endsection
+
+@push('scripts')
 <script>
     // Pratinjau biaya memakai endpoint price-quote yang sama dengan PricingService,
     // sehingga total yang terlihat sebelum memesan identik dengan total final.
@@ -430,10 +466,43 @@
             refresh(true);
         });
 
-        // Cegah submit ganda.
-        form.addEventListener('submit', function () {
+        // Batasi pilihan nomor kamar sesuai jumlah kamar pesanan.
+        var maxCheckoutRooms = {{ $rooms }};
+        var checkoutRoomBoxes = Array.prototype.slice.call(document.querySelectorAll('.checkout-room-checkbox'));
+        if (checkoutRoomBoxes.length) {
+            checkoutRoomBoxes.forEach(function (box) {
+                box.addEventListener('change', function () {
+                    var checked = checkoutRoomBoxes.filter(function (b) { return b.checked; });
+                    if (checked.length > maxCheckoutRooms) {
+                        if (maxCheckoutRooms === 1) {
+                            checkoutRoomBoxes.forEach(function (b) { if (b !== box) b.checked = false; });
+                        } else {
+                            box.checked = false;
+                        }
+                    }
+                });
+            });
+        }
+
+        // Cegah submit ganda sekaligus pulihkan tombol jika kembali lewat back/bfcache.
+        form.addEventListener('submit', function (event) {
+            if (checkoutRoomBoxes.length) {
+                var chosenCount = checkoutRoomBoxes.filter(function (b) { return b.checked; }).length;
+                if (chosenCount !== maxCheckoutRooms) {
+                    event.preventDefault();
+                    alert('Silakan pilih tepat ' + maxCheckoutRooms + ' nomor kamar terlebih dahulu.');
+                    return;
+                }
+            }
             submitButton.disabled = true;
-            submitButton.querySelector('span').textContent = 'Memproses...';
+            var label = submitButton.querySelector('span');
+            if (label) label.textContent = 'Memproses...';
+        });
+
+        window.addEventListener('pageshow', function () {
+            submitButton.disabled = false;
+            var label = submitButton.querySelector('span');
+            if (label) label.textContent = 'Buat Pesanan';
         });
 
         // old() input / kode voucher yang sudah diisi: hitung ulang dari server.
@@ -444,4 +513,4 @@
         }
     })();
 </script>
-@endsection
+@endpush

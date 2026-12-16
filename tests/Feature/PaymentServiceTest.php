@@ -173,6 +173,59 @@ class PaymentServiceTest extends TestCase
         $this->postJson('/api/payments/webhook', $payload)->assertOk();
 
         $this->assertSame(Booking::STATUS_CONFIRMED, $this->booking->refresh()->status);
+        $this->assertNull($this->booking->expires_at);
+    }
+
+    public function test_check_status_api_memakai_snap_order_id_bersufiks_dan_tutup_pending_lain(): void
+    {
+        config(['booking.midtrans_server_key' => 'test-key']);
+
+        $pendingExtra = $this->booking->payments()->create([
+            'payment_type' => Payment::TYPE_GATEWAY,
+            'payment_method' => Payment::METHOD_VA,
+            'amount' => $this->booking->total_amount,
+            'status' => Payment::STATUS_PENDING,
+            'snap_order_id' => $this->booking->booking_code.'-Rabc123',
+        ]);
+
+        Http::fake([
+            '*/v2/'.$pendingExtra->snap_order_id.'/status' => Http::response([
+                'order_id' => $pendingExtra->snap_order_id,
+                'status_code' => '200',
+                'gross_amount' => number_format((float) $this->booking->total_amount, 2, '.', ''),
+                'transaction_status' => 'settlement',
+                'transaction_id' => 'trx-status-sufiks',
+                'payment_type' => 'qris',
+            ], 200),
+            '*' => Http::response(['status_code' => '404'], 404),
+        ]);
+
+        // Buka halaman pembayaran — otomatis sinkron ke Status API memakai snap_order_id.
+        $this->actingAs($this->user)
+            ->get(route('payment.show', $this->booking->booking_code))
+            ->assertOk()
+            ->assertSee('Pembayaran berhasil');
+
+        $this->booking->refresh();
+        $this->assertSame(Booking::STATUS_CONFIRMED, $this->booking->status);
+        $this->assertNull($this->booking->expires_at);
+        $this->assertSame(Payment::STATUS_SUCCESS, $pendingExtra->refresh()->status);
+    }
+
+    public function test_expire_dan_batal_menutup_payment_pending_agar_tidak_menggantung(): void
+    {
+        $payment = $this->booking->payments()->create([
+            'payment_type' => Payment::TYPE_GATEWAY,
+            'payment_method' => Payment::METHOD_VA,
+            'amount' => $this->booking->total_amount,
+            'status' => Payment::STATUS_PENDING,
+        ]);
+
+        $this->booking->update(['expires_at' => now()->subMinute()]);
+        $this->artisan('booking:auto-expire')->assertSuccessful();
+
+        $this->assertSame(Booking::STATUS_EXPIRED, $this->booking->refresh()->status);
+        $this->assertSame(Payment::STATUS_FAILED, $payment->refresh()->status);
     }
 
     public function test_webhook_order_tidak_dikenal_tetap_dibalas_200(): void
@@ -304,6 +357,7 @@ class PaymentServiceTest extends TestCase
         $this->postJson('/api/payments/webhook', $payload)->assertOk();
 
         $this->assertSame(Booking::STATUS_CONFIRMED, $this->booking->refresh()->status);
+        $this->assertNull($this->booking->expires_at);
     }
 
     /**

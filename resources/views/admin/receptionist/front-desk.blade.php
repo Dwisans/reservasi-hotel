@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Front Desk — Hotel Nusantara')
+@section('title', 'Front Desk — The Manuk')
 
 @section('content')
     <div class="container-xxl">
@@ -11,13 +11,9 @@
                     <p class="mb-0">{{ $date->translatedFormat('l, d F Y') }} · Check-in 14.00 · Check-out 12.00 WIB</p>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <form method="GET" action="{{ route('staff.front-desk.index') }}" class="d-flex align-items-center gap-2">
-                        <input type="hidden" name="tab" value="{{ $tab }}">
-                        <label for="front-desk-date" class="fs-8 text-muted mb-0">Tanggal</label>
-                        <input type="date" id="front-desk-date" name="date" value="{{ $date->toDateString() }}"
-                            class="form-control form-control-sm" style="width: 155px">
-                        <button type="submit" class="btn btn-light btn-sm">Tampilkan</button>
-                    </form>
+                    <a href="{{ route('staff.tape-chart') }}" class="btn btn-outline-light text-dark btn-sm">
+                        Tape Chart
+                    </a>
                     <a href="{{ route('staff.walk-in.create') }}" class="btn btn-primary btn-sm">
                         <span class="feather-icon me-1"><i data-feather="plus" style="width:14px;height:14px;"></i></span>
                         Walk-in
@@ -27,40 +23,85 @@
         </div>
 
         <div class="hk-pg-body">
+            @php
+                $unreadyRoomsCount = $unreadyRoomsCount ?? 0;
+                $maintenanceRooms = $maintenanceRooms ?? collect();
+            @endphp
+
+            @if ($maintenanceRooms->isNotEmpty())
+                <div class="card card-border bg-danger-light-5 mb-3">
+                    <div class="card-body py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2 fs-7">
+                        <div class="d-flex align-items-start gap-2 text-dark">
+                            <span class="feather-icon text-danger flex-shrink-0 mt-1"><i data-feather="alert-triangle" style="width:16px;height:16px;"></i></span>
+                            <div>
+                                <strong>Laporan Kerusakan Kamar (Housekeeping):</strong>
+                                @foreach ($maintenanceRooms as $mRoom)
+                                    <span class="badge badge-soft-danger ms-1">
+                                        {{ $mRoom->room_number }}{{ filled($mRoom->notes) ? ' — ' . \Illuminate\Support\Str::limit($mRoom->notes, 45) : '' }}
+                                    </span>
+                                @endforeach
+                            </div>
+                        </div>
+                        <a href="{{ route('staff.housekeeping.index', ['status' => 'maintenance']) }}" class="btn btn-xs btn-outline-danger">
+                            Lihat Detail
+                        </a>
+                    </div>
+                </div>
+            @endif
+
             {{-- Ringkasan Front Desk --}}
             <div class="row g-3 mb-3">
-                <div class="col-md-4">
-                    <div class="card card-border mb-0">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="fs-7 text-muted">Jadwal Check-in</div>
-                                <div class="fs-3 fw-bold text-dark">{{ $checkIns->count() }}</div>
-                            </div>
-                            <div class="avatar avatar-icon avatar-sm avatar-soft-primary avatar-rounded">
-                                <span class="initial-wrap"><span class="feather-icon"><i data-feather="log-in"></i></span></span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="col-md-4">
-                    <div class="card card-border mb-0">
-                        <div class="card-body py-3 d-flex justify-content-between align-items-center">
-                            <div>
-                                <div class="fs-7 text-muted">Jadwal Check-out</div>
-                                <div class="fs-3 fw-bold text-dark">{{ $checkOuts->count() }}</div>
-                            </div>
-                            <div class="avatar avatar-icon avatar-sm avatar-soft-info avatar-rounded">
-                                <span class="initial-wrap"><span class="feather-icon"><i data-feather="log-out"></i></span></span>
+                <div class="col-6 col-lg-3">
+                    <a href="{{ route('staff.front-desk.index', ['tab' => 'checkin']) }}" class="text-decoration-none d-block h-100">
+                        <div class="card card-border mb-0 h-100">
+                            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fs-7 text-muted">Check-in Hari Ini</div>
+                                    <div class="fs-3 fw-bold text-dark">{{ $checkIns->count() }}</div>
+                                </div>
+                                <div class="avatar avatar-icon avatar-sm avatar-soft-primary avatar-rounded">
+                                    <span class="initial-wrap"><span class="feather-icon"><i data-feather="log-in"></i></span></span>
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    </a>
                 </div>
-                <div class="col-md-4">
-                    <div class="card card-border mb-0">
+                <div class="col-6 col-lg-3">
+                    <a href="{{ route('staff.front-desk.index', ['tab' => 'reservations']) }}" class="text-decoration-none d-block h-100">
+                        <div class="card card-border mb-0 h-100">
+                            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fs-7 text-muted">Semua Reservasi</div>
+                                    <div class="fs-3 fw-bold text-dark">{{ ($allReservations ?? collect())->count() }}</div>
+                                </div>
+                                <div class="avatar avatar-icon avatar-sm avatar-soft-warning avatar-rounded">
+                                    <span class="initial-wrap"><span class="feather-icon"><i data-feather="calendar"></i></span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <a href="{{ route('staff.front-desk.index', ['tab' => 'checkout']) }}" class="text-decoration-none d-block h-100">
+                        <div class="card card-border mb-0 h-100">
+                            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fs-7 text-muted">Jadwal Check-out</div>
+                                    <div class="fs-3 fw-bold text-dark">{{ $checkOuts->count() }}</div>
+                                </div>
+                                <div class="avatar avatar-icon avatar-sm avatar-soft-info avatar-rounded">
+                                    <span class="initial-wrap"><span class="feather-icon"><i data-feather="log-out"></i></span></span>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <div class="card card-border mb-0 h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
                             <div>
-                                <div class="fs-7 text-muted">Kamar Siap Huni (Available)</div>
-                                <div class="fs-3 fw-bold text-dark">{{ $availableRooms->count() }}</div>
+                                <div class="fs-7 text-muted">Kamar Siap Huni</div>
+                                <div class="fs-3 fw-bold text-success">{{ $availableRooms->count() }}</div>
                             </div>
                             <div class="avatar avatar-icon avatar-sm avatar-soft-success avatar-rounded">
                                 <span class="initial-wrap"><span class="feather-icon"><i data-feather="key"></i></span></span>
@@ -71,20 +112,27 @@
             </div>
 
             <div class="card card-border">
-                <div class="card-header pb-0 border-bottom-0">
-                    <ul class="nav nav-line nav-light nav-tabs">
+                <div class="card-header pb-0 border-bottom-0 overflow-auto">
+                    <ul class="nav nav-line nav-light nav-tabs flex-nowrap text-nowrap">
                         <li class="nav-item">
                             <a class="nav-link {{ $tab === 'checkin' ? 'active' : '' }}"
-                                href="{{ route('staff.front-desk.index', ['tab' => 'checkin', 'date' => $date->toDateString()]) }}">
+                                href="{{ route('staff.front-desk.index', ['tab' => 'checkin']) }}">
                                 <span class="nav-link-text">Check-in Hari Ini</span>
                                 <span class="badge badge-sm badge-soft-primary ms-1">{{ $checkIns->count() }}</span>
                             </a>
                         </li>
                         <li class="nav-item">
                             <a class="nav-link {{ $tab === 'checkout' ? 'active' : '' }}"
-                                href="{{ route('staff.front-desk.index', ['tab' => 'checkout', 'date' => $date->toDateString()]) }}">
-                                <span class="nav-link-text">Check-out Hari Ini</span>
+                                href="{{ route('staff.front-desk.index', ['tab' => 'checkout']) }}">
+                                <span class="nav-link-text">Check-out Tamu Menginap</span>
                                 <span class="badge badge-sm badge-soft-secondary ms-1">{{ $checkOuts->count() }}</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link {{ $tab === 'reservations' ? 'active' : '' }}"
+                                href="{{ route('staff.front-desk.index', ['tab' => 'reservations']) }}">
+                                <span class="nav-link-text">Semua Reservasi</span>
+                                <span class="badge badge-sm badge-soft-warning ms-1">{{ ($allReservations ?? collect())->count() }}</span>
                             </a>
                         </li>
                     </ul>
@@ -106,8 +154,11 @@
                                 </thead>
                                 <tbody>
                                     @forelse ($checkIns as $booking)
-                                        @php($detail = $booking->details->first())
-                                        @php($roomsForType = $availableRooms->where('room_type_id', $detail?->room_type_id))
+                                        @php
+                                            $detail = $booking->details->first();
+                                            $roomsForType = $availableRooms->where('room_type_id', $detail?->room_type_id);
+                                            $chosenNumbers = $booking->details->map(fn ($d) => $d->room?->room_number)->filter()->values();
+                                        @endphp
                                         <tr>
                                             <td class="fs-7 font-monospace text-dark">{{ $booking->booking_code }}</td>
                                             <td>
@@ -124,7 +175,12 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                <div class="fw-medium text-dark">{{ $detail?->roomType?->name ?? '-' }}</div>
+                                                <div class="fw-medium text-dark">
+                                                    {{ $detail?->roomType?->name ?? '-' }}
+                                                    @if ($chosenNumbers->isNotEmpty())
+                                                        <span class="badge badge-soft-primary ms-1">Pilihan: {{ $chosenNumbers->implode(', ') }}</span>
+                                                    @endif
+                                                </div>
                                                 <div class="fs-8 text-muted">
                                                     {{ $booking->check_in_date->translatedFormat('d M') }} –
                                                     {{ $booking->check_out_date->translatedFormat('d M Y') }}
@@ -153,7 +209,7 @@
                                 </tbody>
                             </table>
                         </div>
-                    @else
+                    @elseif ($tab === 'checkout')
                         <div class="table-responsive">
                             <table class="table table-hover align-middle mb-0">
                                 <thead>
@@ -167,7 +223,10 @@
                                 </thead>
                                 <tbody>
                                     @forelse ($checkOuts as $booking)
-                                        @php($detail = $booking->details->first())
+                                        @php
+                                            $detail = $booking->details->first();
+                                            $roomNumbers = $booking->details->map(fn ($d) => $d->room?->room_number)->filter()->values();
+                                        @endphp
                                         <tr>
                                             <td class="fs-7 font-monospace text-dark">{{ $booking->booking_code }}</td>
                                             <td>
@@ -184,8 +243,15 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                <span class="badge badge-soft-primary mb-1">{{ $detail?->room?->room_number ?? '-' }}</span>
+                                                <span class="badge badge-soft-primary mb-1">{{ $roomNumbers->isNotEmpty() ? $roomNumbers->implode(', ') : '-' }}</span>
                                                 <div class="fs-8 text-muted">{{ $detail?->roomType?->name }}</div>
+                                                @if ($booking->check_out_date->isSameDay($date))
+                                                    <span class="badge badge-soft-info fs-8">Jadwal Hari Ini</span>
+                                                @elseif ($booking->check_out_date->lt($date))
+                                                    <span class="badge badge-soft-danger fs-8">Lewat Jadwal ({{ $booking->check_out_date->translatedFormat('d M') }})</span>
+                                                @else
+                                                    <span class="badge badge-soft-secondary fs-8">Check-out {{ $booking->check_out_date->translatedFormat('d M') }} (Early)</span>
+                                                @endif
                                             </td>
                                             <td class="fs-7">
                                                 <div class="fw-medium text-dark">Rp {{ number_format($booking->total_amount, 0, ',', '.') }}</div>
@@ -203,7 +269,90 @@
                                     @empty
                                         <tr>
                                             <td colspan="5" class="text-center text-muted py-5">
-                                                Tidak ada check-out terjadwal pada {{ $date->translatedFormat('d M Y') }}.
+                                                Tidak ada tamu yang sedang menginap untuk diproses check-out.
+                                            </td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    @elseif ($tab === 'reservations')
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Kode Booking</th>
+                                        <th>Tamu</th>
+                                        <th>Kamar &amp; Jadwal</th>
+                                        <th>Pembayaran</th>
+                                        <th>Sisa Tagihan</th>
+                                        <th class="text-end">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($allReservations as $booking)
+                                        @php
+                                            $detail = $booking->details->first();
+                                            $roomsForType = $availableRooms->where('room_type_id', $detail?->room_type_id);
+                                            $isTodayCheckIn = $booking->check_in_date->isSameDay($date);
+                                            $isFutureCheckIn = $booking->check_in_date->gt($date);
+                                            $reservedNumbers = $booking->details->map(fn ($d) => $d->room?->room_number)->filter()->values();
+                                        @endphp
+                                        <tr>
+                                            <td class="fs-7 font-monospace text-dark">{{ $booking->booking_code }}</td>
+                                            <td>
+                                                <div class="text-dark fw-medium">{{ $booking->customer_name }}</div>
+                                                <div class="fs-8 text-muted">{{ $booking->customer_phone }}</div>
+                                            </td>
+                                            <td>
+                                                <div class="fw-medium text-dark">
+                                                    {{ $detail?->roomType?->name ?? '-' }}
+                                                    @if ($reservedNumbers->isNotEmpty())
+                                                        <span class="badge badge-soft-primary ms-1">Kamar {{ $reservedNumbers->implode(', ') }}</span>
+                                                    @endif
+                                                </div>
+                                                <div class="fs-8 text-muted">
+                                                    {{ $booking->check_in_date->translatedFormat('d M') }} &ndash;
+                                                    {{ $booking->check_out_date->translatedFormat('d M Y') }}
+                                                    ({{ $booking->total_nights }} malam)
+                                                    @if ($isTodayCheckIn)
+                                                        <span class="badge badge-soft-success ms-1">Hari Ini</span>
+                                                    @elseif ($isFutureCheckIn)
+                                                        <span class="badge badge-soft-info ms-1">Belum Harinya</span>
+                                                    @else
+                                                        <span class="badge badge-soft-danger ms-1">Lewat Jadwal</span>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <x-status-badge :status="$booking->payment_status" />
+                                                <div class="fs-8 text-muted mt-1">
+                                                    {{ $booking->payment_scheme === 'dp_50' ? 'DP 50%' : 'Bayar Lunas' }}
+                                                </div>
+                                            </td>
+                                            <td class="fs-7 fw-medium {{ (float) $booking->remaining_amount > 0 ? 'text-danger' : 'text-success' }}">
+                                                Rp {{ number_format($booking->remaining_amount, 0, ',', '.') }}
+                                            </td>
+                                            <td class="text-end text-nowrap">
+                                                @if ($isTodayCheckIn)
+                                                    <button type="button" class="btn btn-sm btn-primary"
+                                                        data-bs-toggle="modal" data-bs-target="#checkin{{ $booking->id }}"
+                                                        @disabled($roomsForType->isEmpty())>
+                                                        Proses Check-in
+                                                    </button>
+                                                @elseif ($isFutureCheckIn)
+                                                    <span class="fs-8 text-muted">
+                                                        Check-in {{ $booking->check_in_date->translatedFormat('d M Y') }}
+                                                    </span>
+                                                @else
+                                                    <span class="badge badge-soft-warning">Jadwal Check-in Terlewat</span>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted py-5">
+                                                Belum ada reservasi terkonfirmasi.
                                             </td>
                                         </tr>
                                     @endforelse
@@ -218,11 +367,18 @@
 
     {{-- ===== Modal Check-in ===== --}}
     @foreach ($checkIns as $booking)
-        @php($detail = $booking->details->first())
-        @php($roomsForType = $availableRooms->where('room_type_id', $detail?->room_type_id))
+        @php
+            $detail = $booking->details->first();
+            $roomsForType = $availableRooms->where('room_type_id', $detail?->room_type_id);
+        @endphp
         <div class="modal fade" id="checkin{{ $booking->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
-                <form class="modal-content" action="{{ route('staff.front-desk.check-in', $booking->booking_code) }}" method="POST">
+                <form class="modal-content" action="{{ route('staff.front-desk.check-in', $booking->booking_code) }}" method="POST"
+                    data-confirm-title="Konfirmasi Check-in {{ $booking->customer_name }}?"
+                    data-confirm="Pastikan identitas tamu ({{ $booking->booking_code }}) dan nomor kamar sudah sesuai sebelum menyerahkan kunci."
+                    data-confirm-icon="question"
+                    data-confirm-danger="0"
+                    data-confirm-btn="Ya, Check-in">
                     @csrf
                     <div class="modal-header">
                         <div>
@@ -242,7 +398,9 @@
                             @else
                                 <select class="form-select" id="room{{ $booking->id }}" name="room_id" required>
                                     @foreach ($roomsForType as $room)
-                                        <option value="{{ $room->id }}">{{ $room->room_number }} · lantai {{ $room->floor }}</option>
+                                        <option value="{{ $room->id }}" @selected((int) $detail?->room_id === (int) $room->id)>
+                                            {{ $room->room_number }} · lantai {{ $room->floor }}{{ (int) $detail?->room_id === (int) $room->id ? ' (Pilihan Tamu)' : '' }}
+                                        </option>
                                     @endforeach
                                 </select>
                             @endif
@@ -264,8 +422,24 @@
 
                         @if ((float) $booking->remaining_amount > 0)
                             <div class="alert alert-warning mt-3 mb-0 fs-7">
-                                Sisa pembayaran DP: <strong>Rp {{ number_format($booking->remaining_amount, 0, ',', '.') }}</strong>.
-                                Tagih pelunasan sebelum menyerahkan kunci.
+                                <div class="mb-2">
+                                    Sisa tagihan belum lunas: <strong>Rp {{ number_format($booking->remaining_amount, 0, ',', '.') }}</strong>.
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" value="1"
+                                        id="settle{{ $booking->id }}" name="settle_remaining" checked>
+                                    <label class="form-check-label fw-medium text-dark" for="settle{{ $booking->id }}">
+                                        Catat pelunasan sisa tagihan sekarang saat check-in
+                                    </label>
+                                </div>
+                                <div>
+                                    <label class="form-label fs-8 text-muted mb-1" for="ciMethod{{ $booking->id }}">Metode pelunasan</label>
+                                    <select class="form-select form-select-sm" id="ciMethod{{ $booking->id }}" name="payment_method">
+                                        <option value="cash">Tunai</option>
+                                        <option value="edc">Kartu / EDC</option>
+                                        <option value="transfer">Transfer Bank</option>
+                                    </select>
+                                </div>
                             </div>
                         @endif
                     </div>
@@ -280,12 +454,14 @@
 
     {{-- ===== Modal Check-out ===== --}}
     @foreach ($checkOuts as $booking)
-        @php($detail = $booking->details->first())
-        @php($remaining = (float) $booking->remaining_amount)
+        @php
+            $detail = $booking->details->first();
+            $remaining = (float) $booking->remaining_amount;
+        @endphp
         <div class="modal fade" id="checkout{{ $booking->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered">
                 <form class="modal-content checkout-form" action="{{ route('staff.front-desk.check-out', $booking->booking_code) }}"
-                    method="POST" data-remaining="{{ $remaining }}">
+                    method="POST" data-remaining="{{ $remaining }}" data-guest-name="{{ $booking->customer_name }}">
                     @csrf
                     <div class="modal-header">
                         <div>
@@ -403,6 +579,34 @@
                 }
             });
             rows.addEventListener('input', recalc);
+
+            form.addEventListener('submit', function (event) {
+                if (form.dataset.confirmed === '1' || typeof Swal === 'undefined') {
+                    return;
+                }
+                event.preventDefault();
+
+                var grandTotalEl = form.querySelector('[data-grand-total]');
+                var totalText = grandTotalEl ? grandTotalEl.textContent : money(remaining);
+                var guestName = form.dataset.guestName || 'Tamu';
+
+                Swal.fire({
+                    title: 'Konfirmasi Check-out ' + guestName + '?',
+                    text: 'Total tagihan akhir: ' + totalText + '. Status kamar akan ditandai kotor setelah check-out.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Check-out',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    confirmButtonColor: '#068DA0',
+                    cancelButtonColor: '#6c757d',
+                }).then(function (result) {
+                    if (result && (result.isConfirmed || result.value === true)) {
+                        form.dataset.confirmed = '1';
+                        form.submit();
+                    }
+                });
+            });
         });
     </script>
 @endpush

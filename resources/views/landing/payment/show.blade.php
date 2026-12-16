@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Pembayaran ' . $booking->booking_code . ' — Hotel Nusantara')
+@section('title', 'Pembayaran ' . $booking->booking_code . ' — The Manuk')
 
 @section('content')
     @php
@@ -52,7 +52,7 @@
                     <span class="hn-step-pill is-done"><i class="icofont-check-circled"></i>1. Pilih Kamar</span>
                     <span class="hn-step-pill is-done"><i class="icofont-check-circled"></i>2. Data &amp; Layanan</span>
                     <span class="hn-step-pill is-current"><i class="icofont-credit-card"></i>3. Pembayaran</span>
-                    <span class="hn-step-pill"><i class="icofont-ticket"></i>4. E-Voucher</span>
+                    <span class="hn-step-pill"><i class="icofont-file-document"></i>4. Invoice</span>
                 </div>
 
                 @if ($isExpired)
@@ -100,6 +100,35 @@
 
                                 <div class="border-top pt-3">
                                     <div class="d-flex justify-content-between fs-14 mb-1">
+                                        <span class="text-muted">Subtotal kamar</span>
+                                        <span class="fw-600">Rp {{ number_format((float) $booking->subtotal, 0, ',', '.') }}</span>
+                                    </div>
+                                    @if ($booking->addons->isNotEmpty() || (float) $booking->addon_total > 0)
+                                        <div class="mt-2 mb-2 p-2 bg-light rounded-1">
+                                            <div class="fs-13 fw-600 text-dark mb-1">Layanan Tambahan (Add-on)</div>
+                                            @foreach ($booking->addons as $bookingAddon)
+                                                <div class="d-flex justify-content-between fs-13 text-muted">
+                                                    <span>{{ $bookingAddon->addon?->name ?? 'Layanan Tambahan' }} &times; {{ $bookingAddon->quantity }}</span>
+                                                    <span>Rp {{ number_format((float) $bookingAddon->total_price, 0, ',', '.') }}</span>
+                                                </div>
+                                            @endforeach
+                                            <div class="d-flex justify-content-between fs-14 border-top mt-1 pt-1">
+                                                <span class="text-muted">Total add-on</span>
+                                                <span class="fw-600">Rp {{ number_format((float) $booking->addon_total, 0, ',', '.') }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
+                                    @if ((float) $booking->discount_amount > 0)
+                                        <div class="d-flex justify-content-between fs-14 text-success mb-1">
+                                            <span>Diskon voucher</span>
+                                            <span>&minus; Rp {{ number_format((float) $booking->discount_amount, 0, ',', '.') }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="d-flex justify-content-between fs-14 mb-1">
+                                        <span class="text-muted">Pajak &amp; layanan</span>
+                                        <span class="fw-600">Rp {{ number_format((float) $booking->tax_amount, 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-14 mb-1 border-top pt-2 mt-2">
                                         <span class="text-muted">Total pesanan</span>
                                         <span class="fw-600">Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
                                     </div>
@@ -107,6 +136,12 @@
                                         <span class="text-muted">Skema pembayaran</span>
                                         <span class="fw-600">{{ $booking->payment_scheme === 'dp_50' ? 'DP 50%' : 'Lunas' }}</span>
                                     </div>
+                                    @if ($booking->payment_scheme === 'dp_50')
+                                        <div class="d-flex justify-content-between fs-13 text-muted mb-2">
+                                            <span>Sisa pelunasan saat check-in</span>
+                                            <span>Rp {{ number_format(max(0, (float) $booking->total_amount - $amountDue), 0, ',', '.') }}</span>
+                                        </div>
+                                    @endif
                                     <div class="d-flex justify-content-between align-items-center border-top pt-3">
                                         <span class="fw-600 text-dark">Bayar sekarang</span>
                                         <span class="fw-bold fs-24 id-color">
@@ -127,7 +162,7 @@
                                             {{ $gatewayError }}<br>
                                             Hubungi administrator untuk mengaktifkan pembayaran online.
                                         </div>
-                                    @elseif ($gatewayData && $gatewayData->redirect_url)
+                                    @elseif ($gatewayData && ($gatewayData->token || $gatewayData->redirect_url))
                                         <div class="bg-light rounded-1 p-3 mb-3 fs-14">
                                             <div class="d-flex justify-content-between align-items-center">
                                                 <span class="text-muted">Nominal yang harus dibayar</span>
@@ -137,12 +172,20 @@
                                                 Mendukung Virtual Account, QRIS, dan E-Wallet melalui gateway pembayaran resmi.
                                             </div>
                                         </div>
-                                        <a href="{{ $gatewayData->redirect_url }}" class="btn-main fx-slide w-100" target="_blank">
+                                        <div id="snap-feedback" class="alert alert-info fs-13 mb-3 d-none"></div>
+                                        <button type="button" id="btn-pay-snap" class="btn-main fx-slide w-100">
                                             <span>Bayar Sekarang</span>
-                                        </a>
-                                        <p class="fs-13 text-muted mt-2 mb-0">
-                                            Halaman pembayaran akan terbuka di tab baru. Setelah selesai, kembali ke sini untuk melihat status.
-                                        </p>
+                                        </button>
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                            <p class="fs-13 text-muted mb-0">
+                                                Pembayaran muncul langsung di halaman ini tanpa membuka tab baru.
+                                            </p>
+                                            @if ($gatewayData->redirect_url)
+                                                <a href="{{ $gatewayData->redirect_url }}" class="fs-12 text-muted text-decoration-underline">
+                                                    Buka tautan langsung
+                                                </a>
+                                            @endif
+                                        </div>
                                     @else
                                         <div class="alert alert-info border fs-14 mb-0">
                                             Transaksi pembayaran sedang diproses. Silakan tunggu atau muat ulang halaman.
@@ -154,9 +197,17 @@
                                     Bukti pembayaran sudah diterima dan sedang diverifikasi staf. Anda akan menerima
                                     notifikasi setelah pembayaran disetujui.
                                 </div>
+                            @elseif ($booking->status === 'cancellation_requested')
+                                <div class="alert alert-warning fs-14">
+                                    Pengajuan pembatalan untuk pesanan ini sedang menunggu konfirmasi resepsionis.
+                                </div>
+                            @elseif ($booking->status === 'cancelled')
+                                <div class="alert alert-danger fs-14">
+                                    Pesanan ini telah dibatalkan.
+                                </div>
                             @else
                                 <div class="alert alert-success fs-14">
-                                    Pembayaran berhasil. E-Voucher akan dikirim ke email Anda.
+                                    Pembayaran berhasil. Invoice resmi siap diunduh di halaman reservasi.
                                     <a href="{{ route('payment.success', $booking->booking_code) }}" class="fw-600">Lihat status</a>.
                                 </div>
                             @endif
@@ -213,3 +264,51 @@
         </section>
     </main>
 @endsection
+
+@if ($booking->status === 'pending_payment' && $gatewayData && ($gatewayData->token || $gatewayData->redirect_url))
+    @push('scripts')
+        @if (filled(config('booking.midtrans_client_key')))
+            <script src="{{ config('booking.midtrans_is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}"
+                data-client-key="{{ config('booking.midtrans_client_key') }}"></script>
+        @endif
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var payBtn = document.getElementById('btn-pay-snap');
+                var feedbackEl = document.getElementById('snap-feedback');
+                if (!payBtn) return;
+
+                var snapToken = @json($gatewayData->token ?? null);
+                var redirectUrl = @json($gatewayData->redirect_url ?? null);
+                var successUrl = @json(route('payment.success', $booking->booking_code));
+
+                function showFeedback(message, typeClass) {
+                    if (!feedbackEl) return;
+                    feedbackEl.className = 'alert fs-13 mb-3 ' + typeClass;
+                    feedbackEl.textContent = message;
+                }
+
+                payBtn.addEventListener('click', function () {
+                    if (snapToken && window.snap && typeof window.snap.pay === 'function') {
+                        window.snap.pay(snapToken, {
+                            onSuccess: function () {
+                                window.location.href = successUrl;
+                            },
+                            onPending: function () {
+                                showFeedback('Transaksi sedang menunggu penyelesaian pembayaran. Memperbarui status...', 'alert-info');
+                                window.location.reload();
+                            },
+                            onError: function () {
+                                showFeedback('Pembayaran tidak dapat diselesaikan. Silakan coba lagi.', 'alert-danger');
+                            },
+                            onClose: function () {
+                                showFeedback('Jendela pembayaran ditutup. Klik "Bayar Sekarang" kapan saja untuk melanjutkan.', 'alert-warning');
+                            }
+                        });
+                    } else if (redirectUrl) {
+                        window.location.href = redirectUrl;
+                    }
+                });
+            });
+        </script>
+    @endpush
+@endif

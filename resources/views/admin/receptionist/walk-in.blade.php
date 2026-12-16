@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Walk-in Booking — Hotel Nusantara')
+@section('title', 'Walk-in Booking — The Manuk')
 
 @section('content')
     @php
@@ -125,15 +125,21 @@
                                         <div class="form-text">Hanya kamar berstatus <em>available</em> yang bisa dipilih.</div>
                                     </div>
                                     <div class="col-md-3">
-                                        <label class="form-label" for="check_in_date">Check-in <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control @error('check_in_date') is-invalid @enderror"
-                                            id="check_in_date" name="check_in_date" value="{{ old('check_in_date', $prefill['check_in_date']) }}" required>
+                                        <label class="form-label" for="check_in_date">Check-in (Hari Ini) <span class="text-danger">*</span></label>
+                                        <input type="date" class="form-control bg-light @error('check_in_date') is-invalid @enderror"
+                                            id="check_in_date" name="check_in_date"
+                                            value="{{ now()->toDateString() }}"
+                                            min="{{ now()->toDateString() }}"
+                                            max="{{ now()->toDateString() }}" readonly required>
+                                        <div class="form-text">Khusus hari ini; tanggal mendatang wajib reservasi online.</div>
                                         @error('check_in_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label" for="check_out_date">Check-out <span class="text-danger">*</span></label>
                                         <input type="date" class="form-control @error('check_out_date') is-invalid @enderror"
-                                            id="check_out_date" name="check_out_date" value="{{ old('check_out_date', $prefill['check_out_date']) }}" required>
+                                            id="check_out_date" name="check_out_date"
+                                            min="{{ now()->addDay()->toDateString() }}"
+                                            value="{{ old('check_out_date', $prefill['check_out_date']) }}" required>
                                         @error('check_out_date')<div class="invalid-feedback">{{ $message }}</div>@enderror
                                     </div>
                                     <div class="col-md-3">

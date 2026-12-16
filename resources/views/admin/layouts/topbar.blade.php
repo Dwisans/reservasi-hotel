@@ -28,9 +28,9 @@
             <button class="btn btn-icon btn-rounded btn-flush-dark flush-soft-hover navbar-toggle d-xl-none">
                 <span class="icon"><span class="feather-icon"><i data-feather="align-left"></i></span></span>
             </button>
-            <div class="d-none d-md-flex align-items-center gap-2 ms-2">
+            <div class="d-flex align-items-center gap-2 ms-1 ms-md-2">
                 <span class="badge {{ $roleBadgeClass }}">{{ $roleLabel }}</span>
-                <span class="fs-7 text-muted">{{ now()->translatedFormat('l, d M Y') }}</span>
+                <span class="fs-7 text-muted d-none d-md-inline">{{ now()->translatedFormat('l, d M Y') }}</span>
             </div>
         </div>
         <!-- /Start Nav -->
@@ -103,6 +103,20 @@
                                 <span class="dropdown-icon feather-icon"><i data-feather="home"></i></span>
                                 <span>Dashboard</span>
                             </a>
+                            <a class="dropdown-item" href="{{ route('staff.housekeeping.index') }}">
+                                <span class="dropdown-icon feather-icon"><i data-feather="grid"></i></span>
+                                <span>Papan Status Kamar</span>
+                            </a>
+                            @if ($isAdmin || $isReceptionist)
+                                <a class="dropdown-item" href="{{ route('staff.front-desk.index') }}">
+                                    <span class="dropdown-icon feather-icon"><i data-feather="log-in"></i></span>
+                                    <span>Front Desk</span>
+                                </a>
+                                <a class="dropdown-item" href="{{ route('staff.walk-in.create') }}">
+                                    <span class="dropdown-icon feather-icon"><i data-feather="plus-circle"></i></span>
+                                    <span>Walk-in Booking</span>
+                                </a>
+                            @endif
                             <a class="dropdown-item" href="{{ route('home') }}" target="_blank">
                                 <span class="dropdown-icon feather-icon"><i data-feather="external-link"></i></span>
                                 <span>Lihat situs publik</span>

@@ -20,6 +20,9 @@ class StoreBookingRequest extends FormRequest
     {
         return [
             'room_type_id' => ['required', 'integer', 'exists:room_types,id'],
+            'room_id' => ['nullable', 'integer', 'exists:rooms,id'],
+            'room_ids' => ['nullable', 'array'],
+            'room_ids.*' => ['integer', 'distinct', 'exists:rooms,id'],
             'check_in_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out_date' => ['required', 'date_format:Y-m-d', 'after:check_in_date'],
             'rooms' => ['required', 'integer', 'min:1', 'max:5'],

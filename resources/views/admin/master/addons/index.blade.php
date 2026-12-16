@@ -16,7 +16,10 @@
                     <h1 class="pg-title">Master Data</h1>
                     <p>Layanan tambahan yang bisa dipilih tamu saat memesan.</p>
                 </div>
-                <a href="{{ route('admin.addons.create') }}" class="btn btn-primary btn-sm">Tambah Layanan</a>
+                <a href="{{ route('admin.addons.create') }}" class="btn btn-primary btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="plus" style="width:14px;height:14px;"></i></span>
+                    Tambah Layanan
+                </a>
             </div>
         </div>
 
@@ -24,11 +27,11 @@
             @include('admin.master._tabs')
 
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Layanan Tambahan</h6>
-                    <form action="{{ route('admin.addons.index') }}" method="GET" class="d-flex gap-2">
-                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm"
-                            placeholder="Cari layanan" style="min-width:200px">
+                    <form action="{{ route('admin.addons.index') }}" method="GET" class="d-flex flex-wrap gap-2">
+                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm w-auto flex-grow-1"
+                            placeholder="Cari layanan">
                         <button type="submit" class="btn btn-light btn-sm">Cari</button>
                         @if ($search !== '')
                             <a href="{{ route('admin.addons.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\Payment;
 use App\Services\PaymentService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -17,7 +18,7 @@ class PaymentController extends Controller
     /** GET /booking/{code}/payment */
     public function show(string $code, PaymentService $payments): View
     {
-        $booking = Booking::with(['details.roomType', 'payments'])
+        $booking = Booking::with(['details.roomType', 'addons.addon', 'payments'])
             ->where('booking_code', $code)
             ->firstOrFail();
 
@@ -26,10 +27,23 @@ class PaymentController extends Controller
         $gatewayData = null;
         $gatewayError = null;
 
-        // Online booking pending: siapkan transaksi gateway (selalu segarkan token).
         if ($booking->status === Booking::STATUS_PENDING_PAYMENT) {
+            $hasGatewayAttempt = $booking->payments
+                ->where('payment_type', Payment::TYPE_GATEWAY)
+                ->isNotEmpty();
+
+            if ($hasGatewayAttempt) {
+                $payments->checkAndUpdateGatewayStatus($booking);
+                $booking->refresh()->load(['details.roomType', 'addons.addon', 'payments']);
+            }
+        }
+
+        // Online booking pending: siapkan transaksi gateway (memakai ulang token bila ada).
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT
+            && ($booking->expires_at === null || $booking->expires_at->isFuture())) {
             try {
                 $gatewayData = $payments->createGatewayTransaction($booking);
+                $booking->load('payments');
             } catch (\RuntimeException $e) {
                 $gatewayError = $e->getMessage();
             }

@@ -1,33 +1,102 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Hotel Nusantara — Menginap Nyaman, Pesan Langsung')
+@section('title', 'The Manuk — Menginap Nyaman, Pesan Langsung')
 
 @section('content')
     @php
+        $publicFacilities = [
+            [
+                'img' => 'landing/images/hotel/indoor/indoor-02.webp',
+                'badge' => 'Indoor',
+                'icon' => 'fas fa-utensils',
+                'title' => 'The Manuk Café & Resto',
+                'desc' => 'Sajian sarapan pilihan, kopi spesialti, dan hidangan hangat sepanjang hari.',
+            ],
+            [
+                'img' => 'landing/images/hotel/outdoor/outdoor-09.webp',
+                'badge' => 'Outdoor',
+                'icon' => 'fas fa-water-ladder',
+                'title' => 'Kolam Renang Outdoor',
+                'desc' => 'Area kolam renang terbuka dengan kursi santai tropis yang bersih dan nyaman.',
+            ],
+            [
+                'img' => 'landing/images/hotel/indoor/indoor-03.webp',
+                'badge' => 'Indoor',
+                'icon' => 'fas fa-dumbbell',
+                'title' => 'Fitness Center 24 Jam',
+                'desc' => 'Fasilitas kebugaran modern lengkap untuk menjaga rutinitas olahraga Anda.',
+            ],
+            [
+                'img' => 'landing/images/hotel/outdoor/outdoor-06.webp',
+                'badge' => 'Outdoor',
+                'icon' => 'fas fa-martini-glass-citrus',
+                'title' => 'The Manuk Rooftop Lounge',
+                'desc' => 'Area santai terbuka untuk menikmati udara sore dan suasana malam yang tenang.',
+            ],
+            [
+                'img' => 'landing/images/hotel/indoor/indoor-07.webp',
+                'badge' => 'Indoor',
+                'icon' => 'fas fa-couch',
+                'title' => 'Executive Lounge',
+                'desc' => 'Ruang bersantai elegan dan tenang untuk bekerja maupun menjamu kolega.',
+            ],
+            [
+                'img' => 'landing/images/hotel/outdoor/outdoor-04.webp',
+                'badge' => 'Outdoor',
+                'icon' => 'fas fa-spa',
+                'title' => 'Taman & Wellness Area',
+                'desc' => 'Ruang hijau terbuka yang sejuk untuk yoga pagi dan relaksasi pikiran.',
+            ],
+        ];
+
         $galleryHighlights = [
+            [
+                'img' => 'landing/images/hotel/outdoor/outdoor-09.webp',
+                'tag' => 'Outdoor',
+                'title' => 'Kolam Renang & Fasad The Manuk',
+                'url' => route('home') . '#fasilitas',
+            ],
+            [
+                'img' => 'landing/images/hotel/indoor/indoor-01.webp',
+                'tag' => 'Indoor',
+                'title' => 'Lobi & Akses Lift Eksekutif',
+                'url' => route('home') . '#fasilitas',
+            ],
+            [
+                'img' => 'landing/images/hotel/indoor/indoor-10.webp',
+                'tag' => 'Indoor',
+                'title' => 'The Manuk Bar & Lounge',
+                'url' => route('home') . '#fasilitas',
+            ],
+            [
+                'img' => 'landing/images/hotel/outdoor/outdoor-01.webp',
+                'tag' => 'Outdoor',
+                'title' => 'Teras Santap Luar Ruangan',
+                'url' => route('home') . '#fasilitas',
+            ],
+            [
+                'img' => 'landing/images/hotel/indoor/indoor-08.webp',
+                'tag' => 'Indoor',
+                'title' => 'The Manuk Butik & Suvenir',
+                'url' => route('home') . '#fasilitas',
+            ],
+            [
+                'img' => 'landing/images/hotel/outdoor/outdoor-07.webp',
+                'tag' => 'Outdoor',
+                'title' => 'Jalur Taman Tropis',
+                'url' => route('home') . '#fasilitas',
+            ],
             [
                 'img' => 'landing/images/hotel/suite-room/kamar-1-utama.webp',
                 'tag' => 'Suite Room',
                 'title' => 'Ruang Tidur & Living Premium',
-                'slug' => 'suite-room',
+                'url' => route('rooms.index'),
             ],
             [
                 'img' => 'landing/images/hotel/deluxe-room/kamar-2-utama.webp',
                 'tag' => 'Deluxe Room',
                 'title' => 'Interior Hangat Berbalkon',
-                'slug' => 'deluxe-room',
-            ],
-            [
-                'img' => 'landing/images/hotel/family-room/kamar-1-utama.webp',
-                'tag' => 'Family Room',
-                'title' => 'Lega untuk Liburan Keluarga',
-                'slug' => 'family-room',
-            ],
-            [
-                'img' => 'landing/images/hotel/suite-room/kamar-1-mandi.webp',
-                'tag' => 'Kamar Mandi',
-                'title' => 'Bathtub & Amenitas Modern',
-                'slug' => 'suite-room',
+                'url' => route('rooms.index'),
             ],
         ];
     @endphp
@@ -37,18 +106,18 @@
 
         {{-- Hero & Pencarian Ketersediaan --}}
         <section class="jarallax relative">
-            <img src="{{ asset('landing/images/hotel/suite-room/kamar-1-utama.webp') }}" class="jarallax-img"
-                alt="Suite Room Hotel Nusantara">
+            <img src="{{ asset('landing/images/hotel/outdoor/outdoor-09.webp') }}" class="jarallax-img"
+                alt="Kolam Renang dan Fasad The Manuk">
 
             <div class="container relative z-2">
                 <div class="spacer-single"></div>
                 <div class="row g-4 align-items-center">
                     <div class="col-lg-7 text-light">
-                        <div class="subtitle wow fadeInUp mb-3">Reservasi Langsung · Harga Resmi Hotel</div>
+                        <div class="subtitle wow fadeInUp mb-3">The Manuk · Reservasi Langsung &amp; Harga Resmi</div>
                         <h1 class="split">Menginap Nyaman, Pesan Langsung Tanpa Perantara</h1>
                         <div class="spacer-single"></div>
-                        <p class="mb-0 lead fs-16 wow fadeInUp" data-wow-delay=".2s">Pilih kamar terbaik untuk perjalanan
-                            bisnis maupun liburan keluarga Anda. Ketersediaan real-time, tarif transparan, pembayaran aman,
+                        <p class="mb-0 lead fs-16 wow fadeInUp" data-wow-delay=".2s">Nikmati pengalaman menginap terbaik di
+                            The Manuk dengan pilihan kamar elegan, fasilitas indoor &amp; outdoor lengkap, tarif transparan,
                             dan konfirmasi instan.</p>
                         <div class="spacer-single"></div>
                         <div class="d-flex flex-wrap gap-3 align-items-center">
@@ -64,7 +133,7 @@
                     <div class="col-lg-5 d-none d-lg-block">
                         <div class="bg-blur p-4 rounded-1 text-light wow fadeInUp" data-wow-delay=".3s">
                             <div class="d-flex align-items-center justify-content-between mb-3">
-                                <span class="badge bg-color text-white px-3 py-2">Hotel Nusantara</span>
+                                <span class="badge bg-color text-white px-3 py-2">The Manuk</span>
                                 <span class="fs-14">
                                     <i class="fa fa-star text-warning me-1"></i><strong>4.8</strong> / 5.0
                                 </span>
@@ -144,7 +213,7 @@
                 @else
                     <div class="row g-4">
                         @foreach ($featuredRoomTypes as $roomType)
-                            <div class="col-lg-4 col-md-6 wow fadeInUp" data-wow-delay="{{ $loop->index * 0.1 }}s">
+                            <div class="col-md-6 wow fadeInUp" data-wow-delay="{{ $loop->index * 0.1 }}s">
                                 <x-room-card :room-type="$roomType" :index="$loop->index" />
                             </div>
                         @endforeach
@@ -153,58 +222,71 @@
             </div>
         </section>
 
-        {{-- Fasilitas Hotel --}}
+        {{-- Fasilitas Umum Hotel (Indoor & Outdoor) --}}
         <section id="fasilitas" class="bg-color-op-2 relative text-light">
             <div class="gradient-edge-top color op-8 h-100"></div>
             <div class="container relative z-2">
                 <div class="row g-4 mb-4 justify-content-center">
-                    <div class="col-lg-7 text-center">
-                        <div class="uptitle wow fadeInUp">Fasilitas Hotel</div>
-                        <h2 class="split" data-wow-delay=".2s">Semua yang Anda Butuhkan untuk Menginap</h2>
+                    <div class="col-lg-8 text-center">
+                        <div class="uptitle wow fadeInUp">Fasilitas Umum</div>
+                        <h2 class="split" data-wow-delay=".2s">Ruang Indoor &amp; Outdoor untuk Kenyamanan Tamu</h2>
+                        <p class="mb-0 op-9">Nikmati fasilitas publik terawat di The Manuk, mulai dari kafe, lounge,
+                            fitness center hingga kolam renang terbuka.</p>
                     </div>
                 </div>
-                <div class="row g-4 justify-content-center">
-                    <div class="col-6 col-md-4 col-lg-2 de-step wow fadeInUp" data-wow-delay="0s">
-                        <div class="de-step-icon bg-white id-color">
-                            <i class="fas fa-wifi"></i>
+
+                <div class="row g-4">
+                    @foreach ($publicFacilities as $facility)
+                        <div class="col-lg-4 col-md-6 wow fadeInUp" data-wow-delay="{{ ($loop->index % 3) * 0.1 }}s">
+                            <div class="bg-white text-dark rounded-1 overflow-hidden shadow-soft h-100 d-flex flex-column">
+                                <div class="relative overflow-hidden">
+                                    <img src="{{ asset($facility['img']) }}" alt="{{ $facility['title'] }}"
+                                        loading="lazy" decoding="async"
+                                        class="w-100 hover-scale-1-1" style="height: 205px; object-fit: cover;">
+                                    <span class="badge {{ $facility['badge'] === 'Outdoor' ? 'bg-success' : 'bg-color' }} text-white position-absolute top-0 end-0 m-3 px-3 py-2 fs-12">
+                                        {{ $facility['badge'] }}
+                                    </span>
+                                </div>
+                                <div class="p-4 flex-grow-1">
+                                    <div class="d-flex align-items-center gap-2 mb-2">
+                                        <span class="id-color fs-18"><i class="{{ $facility['icon'] }}"></i></span>
+                                        <h5 class="fw-bold mb-0">{{ $facility['title'] }}</h5>
+                                    </div>
+                                    <p class="text-muted fs-14 mb-0">{{ $facility['desc'] }}</p>
+                                </div>
+                            </div>
                         </div>
-                        <h5 class="fw-bold mb-1">Wi-Fi Gratis</h5>
-                        <p class="mb-0 fs-14">Internet cepat di seluruh kamar &amp; lobi.</p>
+                    @endforeach
+                </div>
+
+                <div class="row g-3 mt-4 text-center">
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
+                            <i class="fas fa-wifi fs-20 mb-2 d-block"></i>
+                            <div class="fw-bold fs-14">Wi-Fi Cepat</div>
+                            <small class="op-8">Seluruh area hotel</small>
+                        </div>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 de-step wow fadeInUp" data-wow-delay=".1s">
-                        <div class="de-step-icon bg-white id-color">
-                            <i class="fas fa-water-ladder"></i>
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
+                            <i class="fas fa-bell-concierge fs-20 mb-2 d-block"></i>
+                            <div class="fw-bold fs-14">Resepsionis 24 Jam</div>
+                            <small class="op-8">Check-in &amp; bantuan cepat</small>
                         </div>
-                        <h5 class="fw-bold mb-1">Kolam Renang</h5>
-                        <p class="mb-0 fs-14">Kolam outdoor bersih untuk dewasa &amp; anak.</p>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 de-step wow fadeInUp" data-wow-delay=".2s">
-                        <div class="de-step-icon bg-white id-color">
-                            <i class="fas fa-utensils"></i>
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
+                            <i class="fas fa-square-parking fs-20 mb-2 d-block"></i>
+                            <div class="fw-bold fs-14">Parkir Aman</div>
+                            <small class="op-8">Pengawasan 24 jam</small>
                         </div>
-                        <h5 class="fw-bold mb-1">Restoran</h5>
-                        <p class="mb-0 fs-14">Sarapan dan menu Nusantara sepanjang hari.</p>
                     </div>
-                    <div class="col-6 col-md-4 col-lg-2 de-step wow fadeInUp" data-wow-delay=".3s">
-                        <div class="de-step-icon bg-white id-color">
-                            <i class="fas fa-square-parking"></i>
+                    <div class="col-6 col-md-3">
+                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
+                            <i class="fas fa-wheelchair fs-20 mb-2 d-block"></i>
+                            <div class="fw-bold fs-14">Akses Ramah Tamu</div>
+                            <small class="op-8">Lift &amp; jalur landai tersedia</small>
                         </div>
-                        <h5 class="fw-bold mb-1">Parkir Luas</h5>
-                        <p class="mb-0 fs-14">Area parkir aman 24 jam bagi tamu menginap.</p>
-                    </div>
-                    <div class="col-6 col-md-4 col-lg-2 de-step wow fadeInUp" data-wow-delay=".4s">
-                        <div class="de-step-icon bg-white id-color">
-                            <i class="fas fa-bell-concierge"></i>
-                        </div>
-                        <h5 class="fw-bold mb-1">Resepsionis 24 Jam</h5>
-                        <p class="mb-0 fs-14">Siap membantu check-in &amp; kebutuhan Anda.</p>
-                    </div>
-                    <div class="col-6 col-md-4 col-lg-2 de-step wow fadeInUp" data-wow-delay=".5s">
-                        <div class="de-step-icon bg-white id-color">
-                            <i class="fas fa-spa"></i>
-                        </div>
-                        <h5 class="fw-bold mb-1">Spa &amp; Relaksasi</h5>
-                        <p class="mb-0 fs-14">Layanan pijat untuk tubuh yang lebih segar.</p>
                     </div>
                 </div>
             </div>
@@ -220,12 +302,12 @@
                         <div class="me-lg-3">
                             <div class="subtitle s2 mb-3 wow fadeInUp" data-wow-delay=".0s">Mengapa Memesan Langsung</div>
                             <h2 class="split" data-wow-delay=".2s">Harga Terbaik, Konfirmasi Instan, Tanpa Perantara</h2>
-                            <p class="wow fadeInUp" data-wow-delay=".3s">Pemesanan melalui website resmi memberi Anda
+                            <p class="wow fadeInUp" data-wow-delay=".3s">Pemesanan melalui website resmi The Manuk memberi Anda
                                 akses ke tarif terbaik, ketersediaan kamar real-time, pilihan DP 50% atau lunas, serta
                                 layanan resepsionis yang siap membantu sebelum dan selama menginap.</p>
                             <ul class="ul-check text-dark cols-2 fw-600 mb-4 wow fadeInUp" data-wow-delay=".4s">
                                 <li>Harga resmi langsung dari hotel</li>
-                                <li>Konfirmasi &amp; E-Voucher instan</li>
+                                <li>Konfirmasi &amp; Invoice instan</li>
                                 <li>Pembayaran aman via VA, QRIS &amp; E-Wallet</li>
                                 <li>Fleksibel reschedule maks. 1× (H-3)</li>
                             </ul>
@@ -238,14 +320,16 @@
                         <div class="relative pb-4">
                             <div class="rounded-1 w-90 overflow-hidden shadow-soft wow zoomIn">
                                 <img src="{{ asset('landing/images/hotel/deluxe-room/kamar-1-utama.webp') }}"
-                                    class="w-100 wow scaleIn" alt="Interior Deluxe Room Hotel Nusantara"
+                                    loading="lazy" decoding="async"
+                                    class="w-100 wow scaleIn" alt="Interior Deluxe Room The Manuk"
                                     style="height: 360px; object-fit: cover;">
                             </div>
                             <div class="rounded-1 w-50 abs end-0 bottom-0 z-2 overflow-hidden shadow-soft border border-3 border-white wow zoomIn"
                                 data-wow-delay=".2s">
                                 <img src="{{ asset('landing/images/hotel/suite-room/kamar-1-balkon.webp') }}"
+                                    loading="lazy" decoding="async"
                                     class="w-100 wow scaleIn" data-wow-delay=".2s"
-                                    alt="Balkon Suite Room Hotel Nusantara"
+                                    alt="Balkon Suite Room The Manuk"
                                     style="height: 200px; object-fit: cover;">
                             </div>
                         </div>
@@ -254,15 +338,15 @@
             </div>
         </section>
 
-        {{-- Galeri Suasana Kamar --}}
+        {{-- Galeri Suasana Indoor, Outdoor & Kamar --}}
         <section id="galeri" class="relative pt-0">
             <div class="container relative z-2">
                 <div class="row g-4 mb-4 align-items-end">
                     <div class="col-lg-8">
-                        <div class="subtitle s2 mb-2 wow fadeInUp">Galeri Hotel</div>
-                        <h2 class="split mb-1">Intip Suasana Kamar Kami</h2>
-                        <p class="text-muted mb-0">Foto asli setiap sudut kamar — mulai dari ruang tidur, balkon, hingga
-                            kamar mandi modern.</p>
+                        <div class="subtitle s2 mb-2 wow fadeInUp">Galeri The Manuk</div>
+                        <h2 class="split mb-1">Suasana Indoor, Outdoor &amp; Kamar Kami</h2>
+                        <p class="text-muted mb-0">Lihat suasana asli area lobi, kafe, ruang santai outdoor, kolam renang,
+                            hingga interior kamar The Manuk.</p>
                     </div>
                     <div class="col-lg-4 text-lg-end">
                         <a class="btn-main btn-line fx-slide" href="{{ route('rooms.index') }}">
@@ -273,13 +357,14 @@
 
                 <div class="row g-4">
                     @foreach ($galleryHighlights as $item)
-                        <div class="col-lg-3 col-sm-6 wow fadeInUp" data-wow-delay="{{ $loop->index * 0.1 }}s">
-                            <a href="{{ route('rooms.index') }}"
+                        <div class="col-lg-3 col-sm-6 wow fadeInUp" data-wow-delay="{{ ($loop->index % 4) * 0.1 }}s">
+                            <a href="{{ $item['url'] }}"
                                 class="d-block relative hover overflow-hidden rounded-1 shadow-soft text-decoration-none">
                                 <img src="{{ asset($item['img']) }}" class="w-100 hover-scale-1-1"
-                                    alt="{{ $item['title'] }}" style="height: 250px; object-fit: cover;">
+                                    loading="lazy" decoding="async"
+                                    alt="{{ $item['title'] }}" style="height: 235px; object-fit: cover;">
                                 <div class="abs bottom-0 start-0 w-100 p-3 text-light"
-                                    style="background: linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0));">
+                                    style="background: linear-gradient(to top, rgba(0,0,0,.78), rgba(0,0,0,0));">
                                     <span class="badge bg-color text-white mb-1 fs-12">{{ $item['tag'] }}</span>
                                     <div class="fw-bold fs-15 text-white">{{ $item['title'] }}</div>
                                 </div>
@@ -294,35 +379,56 @@
         <section id="ulasan" class="bg-color-op-2 relative">
             <div class="gradient-edge-top color op-8 h-100"></div>
             <div class="container relative z-2">
-                <div class="row mb-3 g-4 align-items-center justify-content-between">
-                    <div class="col-lg-6 text-light">
-                        <div class="uptitle wow fadeInUp">Ulasan Tamu</div>
-                        <h2 class="split">Cerita Tamu yang Menginap Bersama Kami</h2>
-                        <p>Kepuasan tamu adalah prioritas kami. Berikut sebagian pengalaman nyata mereka selama menginap.</p>
+                <div class="row mb-3 g-4 align-items-end justify-content-between">
+                    <div class="col-lg-7 text-light">
+                        <div class="uptitle wow fadeInUp">Ulasan Tamu &amp; Pengunjung</div>
+                        <h2 class="split mb-2">Cerita Tamu yang Menginap Bersama Kami</h2>
+                        <p class="mb-2">Kepuasan tamu adalah prioritas kami. Berikut sebagian pengalaman nyata mereka selama menginap di The Manuk.</p>
+                        @if (($reviewStats['total'] ?? 0) > 0)
+                            <div class="d-inline-flex align-items-center gap-2 bg-white text-dark rounded-pill px-3 py-1 fs-14 fw-600 shadow-sm">
+                                <i class="fa fa-star text-warning"></i>
+                                <span>{{ number_format($reviewStats['average'], 1) }} / 5.0</span>
+                                <span class="text-muted fw-normal">&middot; {{ $reviewStats['total'] }} ulasan terpublikasi</span>
+                            </div>
+                        @endif
                     </div>
-                    @if ($reviews->isNotEmpty())
-                        <div class="col-lg-6">
-                            <div class="relative">
-                                <div class="de-custom-nav d-flex flex-end" data-target="#testimonial-carousel">
+                    <div class="col-lg-5">
+                        <div class="d-flex flex-wrap align-items-center justify-content-lg-end gap-3">
+                            <button type="button" class="btn-main bg-white text-dark fx-slide"
+                                data-bs-toggle="modal" data-bs-target="#publicReviewModal">
+                                <span><i class="bi bi-pencil-square me-1"></i> Tulis Ulasan</span>
+                            </button>
+                            @if ($reviews->isNotEmpty())
+                                <div class="de-custom-nav d-flex" data-target="#testimonial-carousel">
                                     <div class="d-prev circle"></div>
                                     <div class="d-next circle"></div>
                                 </div>
-                            </div>
+                            @endif
                         </div>
-                    @endif
+                    </div>
                 </div>
             </div>
             <div class="container relative z-2">
+                @if (session('review_success'))
+                    <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+                        <i class="bi bi-check-circle-fill me-2"></i>{{ session('review_success') }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                    </div>
+                @endif
+
                 <div class="row g-4 align-items-center">
                     <div class="col-lg-12">
-                        {{-- Ulasan asli dari tabel reviews; kosong = tampilkan empty state. --}}
+                        {{-- Ulasan asli & dummy dari tabel reviews; kosong = tampilkan empty state. --}}
                         @if ($reviews->isEmpty())
                             <x-empty-state title="Belum ada ulasan"
-                                message="Ulasan tamu akan tampil di sini setelah mereka selesai menginap." />
+                                message="Jadilah yang pertama membagikan pengalaman Anda menginap atau berkunjung ke The Manuk." />
                         @else
-                            <div id="testimonial-carousel" class="owl-carousel owl-theme owl-2-dots wow fadeInUp">
+                            <div id="testimonial-carousel" class="owl-carousel owl-theme owl-2-dots">
                                 @foreach ($reviews as $review)
-                                    @php($reviewerName = $review->user?->name ?? 'Tamu Hotel')
+                                    @php
+                                        $reviewerName = $review->user?->name ?? $review->guest_name ?? 'Tamu The Manuk';
+                                        $stayLabel = $review->stay_info ?: $review->booking?->details?->first()?->roomType?->name;
+                                    @endphp
                                     <div class="item">
                                         <div class="bg-white relative rounded-1 p-40 shadow-soft">
                                             <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
@@ -330,13 +436,18 @@
                                                 <p class="text-dark mb-3">
                                                     "{{ $review->comment ?: 'Pengalaman menginap yang menyenangkan dan kamar bersih.' }}"
                                                 </p>
-                                                <div class="de-rating-ext mb-0">
-                                                    <span class="d-stars">
-                                                        @for ($star = 1; $star <= 5; $star++)
-                                                            <i class="fa fa-star {{ $star <= $review->rating ? '' : 'op-3' }}"></i>
-                                                        @endfor
-                                                    </span>
-                                                    <span class="ms-2 text-dark fw-bold">{{ number_format($review->rating, 1) }}</span>
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                                    <div class="de-rating-ext mb-0">
+                                                        <span class="d-stars">
+                                                            @for ($star = 1; $star <= 5; $star++)
+                                                                <i class="fa fa-star {{ $star <= $review->rating ? '' : 'op-3' }}"></i>
+                                                            @endfor
+                                                        </span>
+                                                        <span class="ms-2 text-dark fw-bold">{{ number_format($review->rating, 1) }}</span>
+                                                    </div>
+                                                    @if (filled($stayLabel))
+                                                        <span class="badge bg-light text-dark border fw-normal">{{ $stayLabel }}</span>
+                                                    @endif
                                                 </div>
                                             </div>
                                         </div>
@@ -377,4 +488,119 @@
             </div>
         </section>
     </main>
+
+    {{-- Modal Tulis Ulasan Pengunjung --}}
+    <div class="modal fade" id="publicReviewModal" tabindex="-1" aria-labelledby="publicReviewModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form action="{{ route('reviews.store') }}" method="POST">
+                    @csrf
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title mb-0" id="publicReviewModalLabel">Tulis Ulasan Anda</h5>
+                            <small class="text-muted">Bagikan pengalaman Anda di The Manuk.</small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        @if ($errors->hasAny(['guest_name', 'stay_info', 'rating', 'comment']))
+                            <div class="alert alert-danger py-2 fs-14">
+                                <ul class="mb-0 ps-3">
+                                    @foreach ($errors->all() as $error)
+                                        <li>{{ $error }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+
+                        <div class="mb-3">
+                            <label for="review_guest_name" class="fw-600 fs-14 mb-1 d-block">
+                                Nama Anda <span class="text-danger">*</span>
+                            </label>
+                            <input type="text" class="form-control @error('guest_name') is-invalid @enderror"
+                                id="review_guest_name" name="guest_name" maxlength="100"
+                                value="{{ old('guest_name', auth()->user()?->name) }}"
+                                placeholder="Contoh: Andi Pratama" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="review_stay_info" class="fw-600 fs-14 mb-1 d-block">Tipe Kamar / Pengalaman (opsional)</label>
+                            <select class="form-select" id="review_stay_info" name="stay_info">
+                                <option value="Pengunjung The Manuk">Pengunjung The Manuk</option>
+                                @foreach ($featuredRoomTypes as $rt)
+                                    <option value="{{ $rt->name }}" @selected(old('stay_info') === $rt->name)>{{ $rt->name }}</option>
+                                @endforeach
+                                <option value="Fasilitas Kafe & Kolam Renang" @selected(old('stay_info') === 'Fasilitas Kafe & Kolam Renang')>Fasilitas Kafe &amp; Kolam Renang</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="fw-600 fs-14 mb-1 d-block">Rating <span class="text-danger">*</span></label>
+                            <div class="tm-star-rating">
+                                @for ($i = 5; $i >= 1; $i--)
+                                    <input type="radio" id="pub_star{{ $i }}" name="rating" value="{{ $i }}"
+                                        @checked((int) old('rating', 5) === $i)>
+                                    <label for="pub_star{{ $i }}" title="{{ $i }} bintang">&#9733;</label>
+                                @endfor
+                            </div>
+                        </div>
+
+                        <div class="mb-0">
+                            <label for="review_comment" class="fw-600 fs-14 mb-1 d-block">
+                                Ulasan / Komentar <span class="text-danger">*</span>
+                            </label>
+                            <textarea id="review_comment" name="comment" rows="3"
+                                class="form-control @error('comment') is-invalid @enderror"
+                                placeholder="Ceritakan pengalaman menginap atau kesan Anda terhadap fasilitas The Manuk..."
+                                minlength="5" maxlength="1000" required>{{ old('comment') }}</textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn-main btn-line fx-slide" data-bs-dismiss="modal">
+                            <span>Batal</span>
+                        </button>
+                        <button type="submit" class="btn-main fx-slide">
+                            <span>Kirim Ulasan</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection
+
+@push('styles')
+    <style>
+        .tm-star-rating {
+            direction: rtl;
+            display: inline-block;
+            font-size: 1.85rem;
+            line-height: 1;
+        }
+        .tm-star-rating input { display: none; }
+        .tm-star-rating label {
+            color: #ced4da;
+            cursor: pointer;
+            padding: 0 3px;
+            transition: color .15s ease;
+        }
+        .tm-star-rating label:hover,
+        .tm-star-rating label:hover ~ label,
+        .tm-star-rating input:checked ~ label {
+            color: #ffc107;
+        }
+    </style>
+@endpush
+
+@if ($errors->hasAny(['guest_name', 'stay_info', 'rating', 'comment']))
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var modalEl = document.getElementById('publicReviewModal');
+                if (modalEl && typeof bootstrap !== 'undefined') {
+                    new bootstrap.Modal(modalEl).show();
+                }
+            });
+        </script>
+    @endpush
+@endif

@@ -28,8 +28,8 @@
         <table>
             <tr>
                 <td>
-                    <p class="brand">Hotel Nusantara</p>
-                    <span class="muted">Jl. Contoh No. 1, Jakarta · (021) 123-4567</span>
+                    <p class="brand">The Manuk</p>
+                    <span class="muted">Jl. Manuk Raya No. 88, Jakarta Pusat · (021) 550-8899</span>
                 </td>
                 <td class="right">
                     <div class="code">INVOICE</div>
@@ -76,7 +76,7 @@
                         {{ \Illuminate\Support\Carbon::parse($night['date'])->translatedFormat('d M Y') }}
                         ({{ $night['type'] }})
                     </td>
-                    <td class="right">1</td>
+                    <td class="right">{{ (int) ($detail?->quantity ?? 1) }}</td>
                     <td class="right">Rp {{ number_format((float) $night['price'], 0, ',', '.') }}</td>
                     <td class="right">Rp {{ number_format((float) $night['price'] * (int) ($detail?->quantity ?? 1), 0, ',', '.') }}</td>
                 </tr>
@@ -88,6 +88,15 @@
                     <td class="right">{{ $line->quantity }}</td>
                     <td class="right">Rp {{ number_format((float) $line->unit_price, 0, ',', '.') }}</td>
                     <td class="right">Rp {{ number_format((float) $line->total_price, 0, ',', '.') }}</td>
+                </tr>
+            @endforeach
+
+            @foreach ($booking->extraCharges as $charge)
+                <tr>
+                    <td>Biaya tambahan: {{ $charge->description }}</td>
+                    <td class="right">1</td>
+                    <td class="right">Rp {{ number_format((float) $charge->amount, 0, ',', '.') }}</td>
+                    <td class="right">Rp {{ number_format((float) $charge->amount, 0, ',', '.') }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -118,9 +127,10 @@
             <td class="right muted">Skema pembayaran</td>
             <td class="right">{{ $booking->payment_scheme === 'dp_50' ? 'DP 50%' : 'Lunas' }}</td>
         </tr>
+        @php($paidAmount = $booking->payment_status === 'unpaid' ? 0.0 : max(0.0, (float) $booking->total_amount - (float) $booking->remaining_amount))
         <tr>
             <td class="right muted">Dibayar</td>
-            <td class="right">Rp {{ number_format((float) $booking->dp_amount, 0, ',', '.') }}</td>
+            <td class="right">Rp {{ number_format($paidAmount, 0, ',', '.') }}</td>
         </tr>
         <tr>
             <td class="right muted">Sisa</td>
@@ -141,7 +151,7 @@
     @endif
 
     <p class="muted" style="margin-top: 18px;">
-        Invoice ini dibuat otomatis oleh sistem reservasi Hotel Nusantara.
+        Invoice ini dibuat otomatis oleh sistem reservasi The Manuk.
     </p>
 </div>
 </body>

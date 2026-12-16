@@ -133,16 +133,9 @@ class CustomerBookingTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_pemilik_bisa_unduh_voucher_dan_invoice_pdf(): void
+    public function test_pemilik_bisa_unduh_invoice_pdf_tanpa_voucher(): void
     {
         $booking = $this->bookingFor($this->owner, Booking::STATUS_CONFIRMED);
-
-        $voucher = $this->actingAs($this->owner)
-            ->get(route('my.bookings.voucher', $booking->booking_code));
-
-        $voucher->assertOk();
-        $voucher->assertHeader('content-type', 'application/pdf');
-        $this->assertStringStartsWith('%PDF', $voucher->getContent());
 
         $invoice = $this->actingAs($this->owner)
             ->get(route('my.bookings.invoice', $booking->booking_code));
@@ -150,6 +143,13 @@ class CustomerBookingTest extends TestCase
         $invoice->assertOk();
         $invoice->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF', $invoice->getContent());
+
+        // Pastikan tombol Unduh E-Voucher sudah dihilangkan dari detail reservasi.
+        $this->actingAs($this->owner)
+            ->get(route('my.bookings.show', $booking->booking_code))
+            ->assertOk()
+            ->assertSee('Unduh Invoice')
+            ->assertDontSee('Unduh E-Voucher');
     }
 
     public function test_unduhan_ditolak_sebelum_booking_terkonfirmasi(): void
@@ -157,7 +157,7 @@ class CustomerBookingTest extends TestCase
         $booking = $this->bookingFor($this->owner); // pending_payment
 
         $this->actingAs($this->owner)
-            ->get(route('my.bookings.voucher', $booking->booking_code))
+            ->get(route('my.bookings.invoice', $booking->booking_code))
             ->assertRedirect(route('my.bookings.show', $booking->booking_code))
             ->assertSessionHas('error');
     }
@@ -228,6 +228,13 @@ class CustomerBookingTest extends TestCase
             ->post(route('my.bookings.cancel', $other->booking_code), ['reason' => 'Batal'])
             ->assertRedirect(route('my.bookings.show', $other->booking_code))
             ->assertSessionHas('success');
+
+        $this->assertSame(Booking::STATUS_CANCELLATION_REQUESTED, $other->refresh()->status);
+
+        $receptionist = User::factory()->create(['role' => User::ROLE_RECEPTIONIST]);
+        $this->actingAs($receptionist)
+            ->post(route('staff.cancellations.approve', $other->booking_code), ['staff_note' => 'OK'])
+            ->assertRedirect();
 
         $this->assertSame(Booking::STATUS_CANCELLED, $other->refresh()->status);
     }

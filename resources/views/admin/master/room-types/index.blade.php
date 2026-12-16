@@ -28,8 +28,8 @@
                 <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Tipe Kamar</h6>
                     <form action="{{ route('admin.room-types.index') }}" method="GET" class="d-flex flex-wrap gap-2">
-                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm"
-                            placeholder="Cari nama atau slug" style="min-width:220px">
+                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm w-auto flex-grow-1"
+                            placeholder="Cari nama atau slug">
                         <button type="submit" class="btn btn-light btn-sm">Cari</button>
                         @if ($search !== '')
                             <a href="{{ route('admin.room-types.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>

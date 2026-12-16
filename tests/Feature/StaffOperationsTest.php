@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\RoomUnavailableException;
 use App\Models\Booking;
 use App\Models\Payment;
 use App\Models\Room;
@@ -217,6 +218,28 @@ class StaffOperationsTest extends TestCase
         $this->assertSame(1, $booking->payments()->where('status', Payment::STATUS_SUCCESS)->count());
     }
 
+    public function test_walk_in_tanggal_setelah_hari_ini_ditolak(): void
+    {
+        $this->actingAs($this->receptionist)
+            ->from(route('staff.walk-in.create'))
+            ->post(route('staff.walk-in.store'), [
+                'room_type_id' => $this->roomType->id,
+                'room_id' => $this->room101->id,
+                'customer_name' => 'Tamu Masa Depan',
+                'customer_phone' => '081200000010',
+                'check_in_date' => now()->addDays(2)->toDateString(),
+                'check_out_date' => now()->addDays(4)->toDateString(),
+                'adults' => 1,
+                'children' => 0,
+                'payment_scheme' => Booking::SCHEME_FULL,
+                'payment_method' => Payment::METHOD_CASH,
+            ])
+            ->assertRedirect(route('staff.walk-in.create'))
+            ->assertSessionHasErrors('check_in_date');
+
+        $this->assertSame(Room::STATUS_AVAILABLE, $this->room101->fresh()->status);
+    }
+
     public function test_tamu_biasa_tidak_bisa_akses_panel_staf(): void
     {
         $guest = User::factory()->create(['role' => User::ROLE_GUEST]);
@@ -353,5 +376,236 @@ class StaffOperationsTest extends TestCase
         $checkInToday = $response->viewData('checkInToday');
         $this->assertArrayHasKey($this->room101->id, $checkInToday);
         $this->assertCount(1, $checkInToday[$this->room101->id]);
+    }
+
+    public function test_admin_dan_housekeeping_bisa_ubah_status_sedangkan_resepsionis_hanya_pantau(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($this->housekeeping)
+            ->patchJson(route('staff.housekeeping.status', $this->room101), [
+                'status' => Room::STATUS_MAINTENANCE,
+                'notes' => 'AC rusak berat',
+            ])
+            ->assertOk();
+
+        // Resepsionis melihat tampilan papan kamar yang sama (dengan catatan kerusakan aktif), tanpa tombol ubah status.
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.housekeeping.index'))
+            ->assertOk()
+            ->assertSee('Mode Pantau (Resepsionis)')
+            ->assertSee('AC rusak berat')
+            ->assertDontSee('data-room-status', false);
+
+        $this->actingAs($this->receptionist)
+            ->patchJson(route('staff.housekeeping.status', $this->room101), [
+                'status' => Room::STATUS_AVAILABLE,
+            ])
+            ->assertForbidden();
+
+        // Admin memiliki akses mengubah status kamar di Papan Status Kamar.
+        $this->actingAs($admin)
+            ->get(route('staff.housekeeping.index'))
+            ->assertOk()
+            ->assertSee('data-room-status', false);
+
+        $this->actingAs($admin)
+            ->patchJson(route('staff.housekeeping.status', $this->room101), [
+                'status' => Room::STATUS_AVAILABLE,
+                'notes' => 'Selesai diperbaiki admin',
+            ])
+            ->assertOk();
+
+        // Setelah kembali siap disewakan, catatan pada kartu kamar otomatis dibersihkan.
+        $this->assertNull($this->room101->refresh()->notes);
+
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.housekeeping.index'))
+            ->assertOk()
+            ->assertDontSee('AC rusak berat')
+            ->assertDontSee('Selesai diperbaiki admin');
+    }
+
+    public function test_dashboard_dan_laporan_admin_menampilkan_metrik_bisnis_hotel(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Kas Bersih Hari Ini')
+            ->assertSee('Okupansi Hari Ini')
+            ->assertSee('Perlu Tindakan')
+            ->assertDontSee('Performa Kategori Kamar');
+
+        $this->actingAs($admin)
+            ->get(route('admin.reports.index'))
+            ->assertOk()
+            ->assertSee('ADR (Rata-rata Tarif/Malam)')
+            ->assertSee('RevPAR (Per Unit Tersedia)')
+            ->assertSee('Struktur Pendapatan')
+            ->assertSee('Pengembalian Dana Selesai')
+            ->assertSee('Kanal Pemesanan');
+    }
+
+    public function test_dashboard_kas_bersih_otomatis_berkurang_saat_refund_selesai(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $booking = $this->confirmedBooking();
+        $booking->payments()->create([
+            'payment_type' => Payment::TYPE_GATEWAY,
+            'payment_method' => Payment::METHOD_VA,
+            'amount' => 300000,
+            'status' => Payment::STATUS_SUCCESS,
+            'verified_at' => now(),
+        ]);
+
+        $cancellation = \App\Models\Cancellation::create([
+            'booking_id' => $booking->id,
+            'request_type' => \App\Models\Cancellation::TYPE_CANCELLATION,
+            'previous_status' => Booking::STATUS_CONFIRMED,
+            'status' => \App\Models\Cancellation::STATUS_APPROVED,
+            'reason' => 'Batal',
+            'refund_eligible' => true,
+            'refund_amount' => 100000,
+            'refund_status' => 'pending',
+        ]);
+        $booking->update(['status' => Booking::STATUS_CANCELLED, 'remaining_amount' => 0]);
+
+        $this->bookings->completeRefund($cancellation, $admin->id, 'TRF-NET-1');
+
+        // 300.000 masuk - 100.000 refund = Rp 200.000 kas bersih hari ini.
+        $this->actingAs($admin)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Rp 200.000')
+            ->assertSee('Refund Rp 100.000');
+    }
+
+    public function test_front_desk_pisahkan_checkin_hari_ini_dan_semua_reservasi(): void
+    {
+        $todayBooking = $this->confirmedBooking([
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+            'customer_name' => 'Tamu Hari Ini',
+        ]);
+
+        $futureBooking = $this->confirmedBooking([
+            'check_in_date' => now()->addDays(4)->toDateString(),
+            'check_out_date' => now()->addDays(5)->toDateString(),
+            'customer_name' => 'Tamu Minggu Depan',
+        ]);
+
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.front-desk.index', ['tab' => 'checkin']))
+            ->assertOk()
+            ->assertSee($todayBooking->booking_code)
+            ->assertDontSee($futureBooking->booking_code);
+
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.front-desk.index', ['tab' => 'reservations']))
+            ->assertOk()
+            ->assertSee($todayBooking->booking_code)
+            ->assertSee($futureBooking->booking_code)
+            ->assertSee('Belum Harinya');
+    }
+
+    public function test_checkin_dapat_mencatat_pelunasan_sisa_tagihan_dp(): void
+    {
+        $booking = $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+            'rooms' => 1,
+            'customer_name' => 'Tamu DP',
+            'customer_email' => 'dp@uji.test',
+            'customer_phone' => '081200000009',
+            'payment_scheme' => Booking::SCHEME_DP,
+        ]);
+        $booking->update(['status' => Booking::STATUS_CONFIRMED, 'payment_status' => Booking::PAYMENT_DP_PAID]);
+
+        $this->assertGreaterThan(0, (float) $booking->remaining_amount);
+
+        $this->actingAs($this->receptionist)
+            ->post(route('staff.front-desk.check-in', $booking->booking_code), [
+                'room_id' => $this->room101->id,
+                'settle_remaining' => '1',
+                'payment_method' => Payment::METHOD_CASH,
+            ])
+            ->assertRedirect();
+
+        $booking->refresh();
+        $this->assertSame(Booking::STATUS_CHECKED_IN, $booking->status);
+        $this->assertSame(Booking::PAYMENT_PAID, $booking->payment_status);
+        $this->assertSame(0.0, (float) $booking->remaining_amount);
+    }
+
+    public function test_walk_in_menolak_kamar_yang_bentrok_dengan_booking_mendatang(): void
+    {
+        Room::create([
+            'room_type_id' => $this->roomType->id,
+            'room_number' => '102', 'floor' => 1, 'status' => Room::STATUS_AVAILABLE,
+        ]);
+
+        // Kamar 101 sudah dipesan online untuk lusa (2 hari ke depan) hingga +3 hari.
+        $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->addDays(2)->toDateString(),
+            'check_out_date' => now()->addDays(3)->toDateString(),
+            'rooms' => 1,
+            'room_ids' => [$this->room101->id],
+            'customer_name' => 'Tamu Online',
+            'customer_email' => 'online@uji.test',
+            'customer_phone' => '081200000010',
+            'payment_scheme' => Booking::SCHEME_FULL,
+        ])->update(['status' => Booking::STATUS_CONFIRMED]);
+
+        // Walk-in hari ini hingga +3 hari pada kamar 101 harus ditolak walau kuota kategori masih tersisa (kamar 102 bebas).
+        $this->expectException(RoomUnavailableException::class);
+
+        $this->actingAs($this->receptionist);
+        $this->bookings->createWalkInBooking([
+            'room_type_id' => $this->roomType->id,
+            'room_id' => $this->room101->id,
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDays(3)->toDateString(),
+            'adults' => 1,
+            'customer_name' => 'Tamu Walkin',
+            'customer_email' => 'walkin@uji.test',
+            'customer_phone' => '081200000011',
+            'payment_scheme' => Booking::SCHEME_FULL,
+            'payment_method' => Payment::METHOD_CASH,
+        ]);
+    }
+
+    public function test_checkin_multi_kamar_menandai_seluruh_kamar_terpakai(): void
+    {
+        $room102 = Room::create([
+            'room_type_id' => $this->roomType->id,
+            'room_number' => '102', 'floor' => 1, 'status' => Room::STATUS_AVAILABLE,
+        ]);
+
+        $booking = $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+            'rooms' => 2,
+            'room_ids' => [$this->room101->id, $room102->id],
+            'customer_name' => 'Tamu Rombongan',
+            'customer_email' => 'group@uji.test',
+            'customer_phone' => '081200000012',
+            'payment_scheme' => Booking::SCHEME_FULL,
+        ]);
+        $booking->update(['status' => Booking::STATUS_CONFIRMED, 'payment_status' => Booking::PAYMENT_PAID]);
+
+        $this->actingAs($this->receptionist)
+            ->post(route('staff.front-desk.check-in', $booking->booking_code), [
+                'room_id' => $this->room101->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(Room::STATUS_OCCUPIED, $this->room101->fresh()->status);
+        $this->assertSame(Room::STATUS_OCCUPIED, $room102->fresh()->status);
     }
 }

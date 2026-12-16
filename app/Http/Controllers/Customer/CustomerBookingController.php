@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Customer\CancellationRequest;
 use App\Http\Requests\Customer\RescheduleRequest;
 use App\Models\Booking;
+use App\Models\Payment;
 use App\Services\AvailabilityService;
 use App\Services\BookingService;
+use App\Services\PaymentService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,6 +35,7 @@ class CustomerBookingController extends Controller
         Booking::STATUS_CONFIRMED,
         Booking::STATUS_CHECKED_IN,
         Booking::STATUS_CHECKED_OUT,
+        Booking::STATUS_CANCELLATION_REQUESTED,
         Booking::STATUS_CANCELLED,
         Booking::STATUS_EXPIRED,
     ];
@@ -43,7 +46,7 @@ class CustomerBookingController extends Controller
         $status = $request->query('status');
 
         $bookings = Booking::query()
-            ->with(['details.roomType.images'])
+            ->with(['details.roomType.images', 'details.room', 'cancellation', 'payments'])
             ->where('user_id', $request->user()->id)
             // Filter tak dikenal diabaikan agar URL sembarang tidak error.
             ->when(in_array($status, self::FILTERABLE_STATUSES, true), fn ($query) => $query->where('status', $status))
@@ -58,7 +61,7 @@ class CustomerBookingController extends Controller
     }
 
     /** GET /my/bookings/{code} */
-    public function show(string $code): View
+    public function show(string $code, PaymentService $payments, BookingService $bookings): View
     {
         $booking = $this->findBooking($code, [
             'details.roomType.images', 'details.room', 'addons.addon', 'payments', 'statusLogs',
@@ -67,8 +70,48 @@ class CustomerBookingController extends Controller
 
         Gate::authorize('view', $booking);
 
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT
+            && $booking->payments->where('payment_type', Payment::TYPE_GATEWAY)->where('status', Payment::STATUS_PENDING)->isNotEmpty()) {
+            $payments->checkAndUpdateGatewayStatus($booking);
+            $booking = $this->findBooking($code, [
+                'details.roomType.images', 'details.room', 'addons.addon', 'payments', 'statusLogs',
+                'review', 'reschedules', 'cancellation',
+            ]);
+        }
+
+        $rescheduleDeadline = $this->rescheduleDeadline($booking);
+        $totalPaid = $bookings->paidAmount($booking);
+        $cancellation = $booking->cancellation;
+
+        $refundedAmount = $cancellation?->refund_status === 'done'
+            ? ((float) ($cancellation->refund_amount ?? 0) > 0
+                ? (float) $cancellation->refund_amount
+                : ($booking->status === Booking::STATUS_CANCELLED
+                    ? $totalPaid
+                    : max(0.0, round($totalPaid - (float) $booking->total_amount, 2))))
+            : 0.0;
+        $netPaid = max(0.0, round($totalPaid - $refundedAmount, 2));
+
+        $overpaidAmount = in_array($booking->status, [
+            Booking::STATUS_CONFIRMED,
+            Booking::STATUS_CHECKED_IN,
+            Booking::STATUS_CHECKED_OUT,
+        ], true) ? max(0.0, round($netPaid - (float) $booking->total_amount, 2)) : 0.0;
+
+        $refundEligibleOnCancel = $totalPaid > 0 && now()->lte($rescheduleDeadline);
+        $canRequestRefund = ($overpaidAmount > 0 && $cancellation?->refund_status !== 'done')
+            || ($booking->status === Booking::STATUS_CANCELLED
+                && $totalPaid > 0
+                && $cancellation?->refund_status !== 'done');
+
         return view('landing.customer.booking-detail', [
             'booking' => $booking,
+            'totalPaid' => $totalPaid,
+            'refundedAmount' => $refundedAmount,
+            'netPaid' => $netPaid,
+            'overpaidAmount' => $overpaidAmount,
+            'refundEligibleOnCancel' => $refundEligibleOnCancel,
+            'canRequestRefund' => $canRequestRefund,
             'canReschedule' => $this->canReschedule($booking),
             'canCancel' => in_array($booking->status, [
                 Booking::STATUS_PENDING_PAYMENT,
@@ -76,14 +119,18 @@ class CustomerBookingController extends Controller
                 Booking::STATUS_CONFIRMED,
             ], true),
             'canReview' => $booking->status === Booking::STATUS_CHECKED_OUT && $booking->review === null,
-            'rescheduleDeadline' => $this->rescheduleDeadline($booking),
+            'rescheduleDeadline' => $rescheduleDeadline,
         ]);
     }
 
     /** GET /my/bookings/{code}/reschedule */
-    public function rescheduleForm(Request $request, string $code, AvailabilityService $availability): View|RedirectResponse
-    {
-        $booking = $this->findBooking($code, ['details.roomType']);
+    public function rescheduleForm(
+        Request $request,
+        string $code,
+        AvailabilityService $availability,
+        BookingService $bookings
+    ): View|RedirectResponse {
+        $booking = $this->findBooking($code, ['details.roomType', 'details.room', 'payments', 'addons.addon']);
 
         Gate::authorize('view', $booking);
 
@@ -113,6 +160,9 @@ class CustomerBookingController extends Controller
         return view('landing.customer.reschedule', [
             'booking' => $booking,
             'roomType' => $roomType,
+            'totalPaid' => $bookings->paidAmount($booking),
+            'currentRoomId' => $detail->room_id,
+            'currentRoomNumber' => $detail->room?->room_number,
             'rooms' => max(1, (int) $detail->quantity),
             'rescheduleDeadline' => $this->rescheduleDeadline($booking),
             'availableUnits' => $availableUnits,
@@ -138,10 +188,11 @@ class CustomerBookingController extends Controller
                 $booking,
                 $data['new_check_in_date'],
                 $data['new_check_out_date'],
-                $request->user()->id
+                $request->user()->id,
+                isset($data['new_room_id']) ? (int) $data['new_room_id'] : null
             );
         } catch (RoomUnavailableException $e) {
-            return back()->withInput()->with('error', 'Kamar pada tanggal baru tidak tersedia. Silakan pilih tanggal lain.');
+            return back()->withInput()->with('error', $e->getMessage() ?: 'Kamar pada tanggal baru tidak tersedia. Silakan pilih tanggal lain.');
         } catch (InvalidArgumentException $e) {
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -161,11 +212,14 @@ class CustomerBookingController extends Controller
 
         Gate::authorize('view', $booking);
 
+        $validated = $request->validated();
+
         try {
-            $bookings->processCancellation(
+            $bookings->requestCancellation(
                 $booking,
-                $request->validated()['reason'],
-                $request->user()->id
+                $validated['reason'],
+                $request->user()->id,
+                $validated
             );
         } catch (InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
@@ -173,32 +227,46 @@ class CustomerBookingController extends Controller
 
         return redirect()
             ->route('my.bookings.show', $booking->booking_code)
-            ->with('success', 'Booking dibatalkan. Kuota kamar sudah dilepas.');
+            ->with('success', 'Pengajuan pembatalan dikirim dan menunggu konfirmasi resepsionis.');
     }
 
-    /** GET /my/bookings/{code}/voucher — E-Voucher PDF (aktif setelah confirmed). */
-    public function voucher(string $code): Response|RedirectResponse
-    {
-        $booking = $this->findBooking($code, ['details.roomType', 'addons.addon']);
+    /** POST /my/bookings/{code}/refund */
+    public function requestRefund(
+        Request $request,
+        string $code,
+        BookingService $bookings
+    ): RedirectResponse {
+        $booking = $this->findBooking($code, ['payments', 'cancellation']);
 
         Gate::authorize('view', $booking);
 
-        if (! $this->isPaidStatus($booking)) {
-            return redirect()
-                ->route('my.bookings.show', $booking->booking_code)
-                ->with('error', 'E-Voucher tersedia setelah booking terkonfirmasi.');
+        $data = $request->validate([
+            'refund_bank' => ['required', 'string', 'max:60'],
+            'refund_account_number' => ['required', 'string', 'max:60'],
+            'refund_account_name' => ['required', 'string', 'max:100'],
+            'reason' => ['nullable', 'string', 'max:500'],
+        ], [
+            'refund_bank.required' => 'Pilih atau isi nama bank / e-wallet tujuan.',
+            'refund_account_number.required' => 'Nomor rekening / e-wallet wajib diisi.',
+            'refund_account_name.required' => 'Nama pemilik rekening wajib diisi.',
+        ]);
+
+        try {
+            $bookings->requestRefund($booking, $data, $request->user()->id);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        return Pdf::loadView('pdf.voucher', ['booking' => $booking])
-            ->setPaper('a4')
-            ->download('voucher-'.$booking->booking_code.'.pdf');
+        return redirect()
+            ->route('my.bookings.show', $booking->booking_code)
+            ->with('success', 'Pengajuan pengembalian dana berhasil dikirim. Tim resepsionis akan memproses transfer ke rekening Anda.');
     }
 
     /** GET /my/bookings/{code}/invoice — Invoice PDF. */
     public function invoice(string $code): Response|RedirectResponse
     {
         $booking = $this->findBooking($code, [
-            'details.roomType', 'addons.addon', 'payments',
+            'details.roomType', 'addons.addon', 'extraCharges', 'payments',
         ]);
 
         Gate::authorize('view', $booking);

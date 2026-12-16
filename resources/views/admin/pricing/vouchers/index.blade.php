@@ -8,7 +8,10 @@
                     <h1 class="pg-title">Tarif &amp; Promo</h1>
                     <p>Kode voucher diskon nominal atau persen beserta masa berlaku dan kuotanya.</p>
                 </div>
-                <a href="{{ route('admin.vouchers.create') }}" class="btn btn-primary btn-sm">Tambah Voucher</a>
+                <a href="{{ route('admin.vouchers.create') }}" class="btn btn-primary btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="plus" style="width:14px;height:14px;"></i></span>
+                    Tambah Voucher
+                </a>
             </div>
         </div>
 
@@ -16,11 +19,11 @@
             @include('admin.pricing._tabs')
 
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Voucher</h6>
-                    <form action="{{ route('admin.vouchers.index') }}" method="GET" class="d-flex gap-2">
-                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm"
-                            placeholder="Cari kode voucher" style="min-width:200px">
+                    <form action="{{ route('admin.vouchers.index') }}" method="GET" class="d-flex flex-wrap gap-2">
+                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm w-auto flex-grow-1"
+                            placeholder="Cari kode voucher">
                         <button type="submit" class="btn btn-light btn-sm">Cari</button>
                         @if ($search !== '')
                             <a href="{{ route('admin.vouchers.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>

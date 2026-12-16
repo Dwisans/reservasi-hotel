@@ -36,7 +36,7 @@ class SendPaymentReminderJob implements ShouldQueue
         $message = "Halo {$booking->customer_name}, pengingat check-in besok "
             ."{$booking->check_in_date->translatedFormat('d F Y')} pukul 14.00 "
             ."untuk booking {$booking->booking_code} ({$roomType}). "
-            ."Mohon bawa identitas asli. Terima kasih — Hotel Nusantara.";
+            ."Mohon bawa identitas asli. Terima kasih — The Manuk.";
 
         SendWhatsAppNotificationJob::dispatch($booking->customer_phone, $message);
     }

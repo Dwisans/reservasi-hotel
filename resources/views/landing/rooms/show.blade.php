@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', $roomType->name . ' — Hotel Nusantara')
+@section('title', $roomType->name . ' — The Manuk')
 
 @section('content')
     @php
@@ -115,7 +115,17 @@
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                                 <div>
                                     <div class="subtitle s2 mb-1">Detail Tipe Kamar</div>
-                                    <h1 class="mb-0">{{ $roomType->name }}</h1>
+                                    @php
+                                        $shownAvailable = $availableUnits ?? $todayAvailableUnits ?? null;
+                                    @endphp
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <h1 class="mb-0">{{ $roomType->name }}</h1>
+                                        @if ($shownAvailable !== null)
+                                            <span class="badge {{ $shownAvailable > 0 ? 'bg-success' : 'bg-danger' }} fs-13 px-3 py-2">
+                                                Tersedia {{ $shownAvailable }}{{ isset($totalUnits) ? ' / ' . $totalUnits : '' }} kamar
+                                            </span>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="text-lg-end">
                                     <div class="fs-13 text-muted">Tarif mulai dari</div>
@@ -220,7 +230,7 @@
 
                     {{-- Panel pemesanan --}}
                     <div class="col-lg-4">
-                        <div class="position-sticky" style="top: 100px;">
+                        <div>
                             <form action="{{ route('rooms.show', ['roomType' => $roomType->slug]) }}" method="GET"
                                 class="bg-white rounded-1 p-4 shadow-soft mb-3">
                                 <h5 class="mb-3">
@@ -258,38 +268,98 @@
                             <x-price-summary :nights="$rateBreakdown" :rooms="$filters['rooms'] ?? 1"
                                 :available="$availableUnits" />
 
-                            @if ($availableRooms !== [])
-                                <div class="bg-white rounded-1 p-4 shadow-soft mt-3">
-                                    <h6 class="mb-2">
-                                        <i class="icofont-building me-1 id-color"></i>Kamar Tersedia
-                                    </h6>
-                                    <div class="fs-14 text-muted">
-                                        @foreach (collect($availableRooms)->groupBy('floor') as $floor => $units)
-                                            <div class="d-flex justify-content-between border-bottom py-1">
-                                                <span>Lantai {{ $floor }}</span>
-                                                <span class="text-dark fw-600">
-                                                    {{ $units->pluck('room_number')->join(', ') }}
-                                                </span>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                    <small class="text-muted d-block mt-2">
-                                        Nomor kamar dikonfirmasi resepsionis saat check-in.
-                                    </small>
-                                </div>
-                            @endif
-
                             @php
                                 $hasDates = isset($filters['check_in_date'], $filters['check_out_date']);
                                 $canBook = $hasDates && (int) $availableUnits >= (int) $rooms;
                             @endphp
 
-                            <div class="mt-3">
-                                @if (Route::has('booking.checkout'))
-                                    @if ($canBook)
-                                        <a href="{{ route('booking.checkout', ['room_type_id' => $roomType->id, 'rooms' => $rooms] + $query) }}"
-                                            class="btn-main fx-slide w-100"><span>Pesan Sekarang</span></a>
-                                    @else
+                            @if ($canBook && Route::has('booking.checkout'))
+                                <form action="{{ route('booking.checkout') }}" method="GET" class="mt-3" id="room-select-form">
+                                    <input type="hidden" name="room_type_id" value="{{ $roomType->id }}">
+                                    <input type="hidden" name="check_in_date" value="{{ $filters['check_in_date'] }}">
+                                    <input type="hidden" name="check_out_date" value="{{ $filters['check_out_date'] }}">
+                                    <input type="hidden" name="rooms" value="{{ $rooms }}">
+                                    @if (!empty($filters['adults']))
+                                        <input type="hidden" name="adults" value="{{ $filters['adults'] }}">
+                                    @endif
+                                    @if (isset($filters['children']))
+                                        <input type="hidden" name="children" value="{{ $filters['children'] }}">
+                                    @endif
+
+                                    @if ($availableRooms !== [])
+                                        <div class="bg-white rounded-1 p-4 shadow-soft mb-3">
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <h6 class="mb-0">
+                                                    <i class="icofont-building me-1 id-color"></i>Pilih Nomor Kamar ({{ $rooms }} unit)
+                                                </h6>
+                                                @if (isset($totalUnits))
+                                                    <span class="badge bg-success fs-12">Tersedia {{ $availableUnits }} / {{ $totalUnits }}</span>
+                                                @endif
+                                            </div>
+                                            <small class="text-muted d-block mb-3">
+                                                {{ $rooms === 1 ? 'Pilih 1 nomor kamar pada kategori' : "Pilih tepat {$rooms} nomor kamar pada kategori" }} {{ $roomType->name }}.
+                                            </small>
+                                            @php
+                                                $defaultSelectedIds = collect($availableRooms)
+                                                    ->where('is_selectable', true)
+                                                    ->pluck('id')
+                                                    ->take($rooms)
+                                                    ->all();
+                                            @endphp
+                                            <div class="d-flex flex-column gap-2">
+                                                @foreach (collect($availableRooms)->groupBy('floor') as $floor => $units)
+                                                    <div>
+                                                        <div class="fs-12 text-muted mb-1">Lantai {{ $floor }}</div>
+                                                        <div class="d-flex flex-wrap gap-2">
+                                                            @foreach ($units as $unit)
+                                                                @php
+                                                                    $selectable = (bool) ($unit['is_selectable'] ?? true);
+                                                                @endphp
+                                                                <label class="hn-choice-card py-2 px-3 fs-13 mb-0 d-inline-flex align-items-center gap-2 {{ $selectable ? '' : 'bg-light opacity-50' }}"
+                                                                    style="{{ $selectable ? '' : 'cursor: not-allowed;' }}">
+                                                                    <input type="{{ $rooms === 1 ? 'radio' : 'checkbox' }}" class="form-check-input mt-0 room-unit-checkbox"
+                                                                        name="room_ids[]" value="{{ $unit['id'] }}"
+                                                                        @disabled(!$selectable)
+                                                                        @checked($selectable && in_array($unit['id'], $defaultSelectedIds, true))>
+                                                                    <span class="fw-600 text-dark">Kamar {{ $unit['room_number'] }}</span>
+                                                                    @if (!$selectable && !empty($unit['unavailable_reason']))
+                                                                        <span class="badge bg-secondary fs-11 fw-normal">{{ $unit['unavailable_reason'] }}</span>
+                                                                    @endif
+                                                                </label>
+                                                            @endforeach
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                    @endif
+
+                                    <button type="submit" class="btn-main fx-slide w-100"><span>Pesan Sekarang</span></button>
+                                </form>
+                            @else
+                                @if ($availableRooms !== [])
+                                    <div class="bg-white rounded-1 p-4 shadow-soft mt-3">
+                                        <h6 class="mb-2">
+                                            <i class="icofont-building me-1 id-color"></i>Status Unit Kategori ({{ $availableUnits ?? 0 }} / {{ $totalUnits ?? count($availableRooms) }})
+                                        </h6>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            @foreach ($availableRooms as $unit)
+                                                @php
+                                                    $selectable = (bool) ($unit['is_selectable'] ?? true);
+                                                @endphp
+                                                <span class="badge {{ $selectable ? 'bg-light text-dark border' : 'bg-secondary bg-opacity-25 text-muted' }} fs-12 fw-normal px-2 py-2">
+                                                    Kamar {{ $unit['room_number'] }}
+                                                    @if (!$selectable && !empty($unit['unavailable_reason']))
+                                                        ({{ $unit['unavailable_reason'] }})
+                                                    @endif
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
+
+                                <div class="mt-3">
+                                    @if (Route::has('booking.checkout'))
                                         <button type="button" class="btn-main fx-slide w-100" disabled
                                             style="opacity:.55;cursor:not-allowed"><span>Pesan Sekarang</span></button>
 
@@ -303,14 +373,38 @@
                                                 Kurangi jumlah kamar yang dipilih.
                                             @endif
                                         </div>
+                                    @else
+                                        <div class="alert alert-light border fs-13 mb-0">
+                                            Pemesanan online dibuka pada tahap checkout. Sementara itu, silakan hubungi
+                                            resepsionis atau cek katalog kamar.
+                                        </div>
                                     @endif
-                                @else
-                                    <div class="alert alert-light border fs-13 mb-0">
-                                        Pemesanan online dibuka pada tahap checkout. Sementara itu, silakan hubungi
-                                        resepsionis atau cek katalog kamar.
-                                    </div>
-                                @endif
-                            </div>
+                                </div>
+                            @endif
+
+                            @if ($canBook)
+                                @push('scripts')
+                                    <script>
+                                        (function () {
+                                            var maxRooms = {{ (int) $rooms }};
+                                            var boxes = Array.prototype.slice.call(document.querySelectorAll('.room-unit-checkbox'));
+                                            if (!boxes.length) return;
+                                            boxes.forEach(function (box) {
+                                                box.addEventListener('change', function () {
+                                                    var checked = boxes.filter(function (b) { return b.checked; });
+                                                    if (checked.length > maxRooms) {
+                                                        if (maxRooms === 1) {
+                                                            boxes.forEach(function (b) { if (b !== box) b.checked = false; });
+                                                        } else {
+                                                            box.checked = false;
+                                                        }
+                                                    }
+                                                });
+                                            });
+                                        })();
+                                    </script>
+                                @endpush
+                            @endif
                         </div>
                     </div>
                 </div>

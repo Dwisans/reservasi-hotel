@@ -149,6 +149,157 @@ class BookingRescheduleCancelTest extends TestCase
         $this->bookings->processReschedule($booking, '2026-12-20', '2026-12-21', $this->user->id);
     }
 
+    public function test_reschedule_tidak_memakai_kamar_yang_sudah_dipesan_dan_beralih_ke_unit_kosong(): void
+    {
+        $room101 = Room::where('room_number', '101')->firstOrFail();
+        $room102 = Room::where('room_number', '102')->firstOrFail();
+
+        $bookingA = $this->confirmedBooking('2026-12-10', '2026-12-12', ['room_ids' => [$room101->id]]);
+
+        $other = User::factory()->create();
+        $this->bookings->createBooking($this->bookingData('2026-12-20', '2026-12-22', ['room_ids' => [$room101->id]]), $other->id);
+
+        // Bila memaksa memilih kamar 101 yang sudah dipakai orang lain di tanggal baru → ditolak.
+        try {
+            $this->bookings->processReschedule($bookingA, '2026-12-20', '2026-12-22', $this->user->id, $room101->id);
+            $this->fail('Seharusnya menolak kamar 101 yang sudah dipesan pada tanggal baru.');
+        } catch (RoomUnavailableException) {
+            // diharapkan
+        }
+
+        // Bila tidak memaksa kamar lama, otomatis dialihkan ke unit bebas (102) agar tidak bentrok.
+        $updated = $this->bookings->processReschedule($bookingA->refresh(), '2026-12-20', '2026-12-22', $this->user->id);
+        $this->assertSame($room102->id, $updated->details->firstOrFail()->room_id);
+    }
+
+    public function test_reschedule_biaya_bertambah_menghitung_sisa_tagihan_berdasarkan_dana_terbayar(): void
+    {
+        // Kasus 1: Lunas 1 malam (330rb) lalu reschedule ke 2 malam (660rb) -> sisa tagihan 330rb (bukan 0!).
+        $fullBooking = $this->confirmedBooking('2026-12-10', '2026-12-11');
+        $fullBooking->payments()->create([
+            'payment_type' => \App\Models\Payment::TYPE_GATEWAY,
+            'payment_method' => \App\Models\Payment::METHOD_VA,
+            'amount' => 330000,
+            'status' => \App\Models\Payment::STATUS_SUCCESS,
+        ]);
+
+        $updatedFull = $this->bookings->processReschedule($fullBooking, '2026-12-14', '2026-12-16', $this->user->id);
+        $this->assertSame(660000.0, (float) $updatedFull->total_amount);
+        $this->assertSame(330000.0, (float) $updatedFull->remaining_amount);
+        $this->assertSame(Booking::PAYMENT_DP_PAID, $updatedFull->payment_status);
+
+        // Kasus 2: DP 50% (165rb dari 330rb) lalu reschedule ke 2 malam (660rb) -> sisa tagihan 495rb (660rb - 165rb).
+        $dpBooking = $this->createBooking('2026-12-10', '2026-12-11', ['payment_scheme' => Booking::SCHEME_DP]);
+        $dpBooking->update(['status' => Booking::STATUS_CONFIRMED, 'payment_status' => Booking::PAYMENT_DP_PAID, 'expires_at' => null]);
+        $dpBooking->payments()->create([
+            'payment_type' => \App\Models\Payment::TYPE_GATEWAY,
+            'payment_method' => \App\Models\Payment::METHOD_VA,
+            'amount' => 165000,
+            'status' => \App\Models\Payment::STATUS_SUCCESS,
+        ]);
+
+        $updatedDp = $this->bookings->processReschedule($dpBooking, '2026-12-17', '2026-12-19', $this->user->id);
+        $this->assertSame(770000.0, (float) $updatedDp->total_amount); // Kamis + Jumat weekend
+        $this->assertSame(605000.0, (float) $updatedDp->remaining_amount); // 770rb - 165rb
+    }
+
+    public function test_tamu_bisa_ajukan_pengembalian_dana_kelebihan_reschedule_dan_diproses_staf(): void
+    {
+        // Lunas 2 malam (660rb) lalu reschedule ke 1 malam (330rb) -> kelebihan 330rb.
+        $booking = $this->confirmedBooking('2026-12-10', '2026-12-12');
+        $booking->payments()->create([
+            'payment_type' => \App\Models\Payment::TYPE_GATEWAY,
+            'payment_method' => \App\Models\Payment::METHOD_VA,
+            'amount' => 660000,
+            'status' => \App\Models\Payment::STATUS_SUCCESS,
+        ]);
+
+        $this->bookings->processReschedule($booking, '2026-12-14', '2026-12-15', $this->user->id);
+
+        $this->actingAs($this->user)
+            ->post(route('my.bookings.refund', $booking->booking_code), [
+                'refund_bank' => 'BCA',
+                'refund_account_number' => '1234567890',
+                'refund_account_name' => 'Tamu Test',
+            ])
+            ->assertRedirect(route('my.bookings.show', $booking->booking_code))
+            ->assertSessionHas('success');
+
+        $cancellation = Cancellation::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame(Cancellation::TYPE_RESCHEDULE_OVERPAYMENT, $cancellation->request_type);
+        $this->assertSame(330000.0, (float) $cancellation->refund_amount);
+        $this->assertSame('pending', $cancellation->refund_status);
+
+        $receptionist = User::factory()->create(['role' => User::ROLE_RECEPTIONIST]);
+        $this->actingAs($receptionist)
+            ->post(route('staff.cancellations.refund', $cancellation), [
+                'refund_reference' => 'TRF-001',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('done', $cancellation->refresh()->refund_status);
+        $this->assertSame('TRF-001', $cancellation->refund_reference);
+
+        // Setelah refund selisih selesai, halaman detail tidak lagi menampilkan tagihan kelebihan bayar yg belum diproses.
+        $this->actingAs($this->user)
+            ->get(route('my.bookings.show', $booking->booking_code))
+            ->assertOk()
+            ->assertSee('Pengembalian Dana Selesai')
+            ->assertDontSee('Kelebihan bayar:');
+    }
+
+    public function test_pembatalan_mengosongkan_sisa_tagihan_dan_tamu_bisa_ajukan_refund_setelah_batal(): void
+    {
+        $receptionist = User::factory()->create(['role' => User::ROLE_RECEPTIONIST]);
+
+        $dpBooking = $this->createBooking('2026-12-10', '2026-12-12', ['payment_scheme' => Booking::SCHEME_DP]);
+        $dpBooking->update(['status' => Booking::STATUS_CONFIRMED, 'payment_status' => Booking::PAYMENT_DP_PAID, 'expires_at' => null]);
+        $dpBooking->payments()->create([
+            'payment_type' => \App\Models\Payment::TYPE_GATEWAY,
+            'payment_method' => \App\Models\Payment::METHOD_VA,
+            'amount' => 330000,
+            'status' => \App\Models\Payment::STATUS_SUCCESS,
+        ]);
+
+        // Ajukan pembatalan lalu setujui resepsionis (tanpa mengisi rekening di awal).
+        $this->bookings->requestCancellation($dpBooking, 'Ada keperluan mendadak', $this->user->id);
+        $this->bookings->approveCancellation($dpBooking->refresh(), $receptionist->id, 'Disetujui');
+
+        $dpBooking->refresh();
+        $this->assertSame(Booking::STATUS_CANCELLED, $dpBooking->status);
+        $this->assertSame(0.0, (float) $dpBooking->remaining_amount);
+
+        // Di halaman detail, tombol Ajukan Pengembalian Dana tampil walau pembatalan sudah selesai.
+        $this->actingAs($this->user)
+            ->get(route('my.bookings.show', $dpBooking->booking_code))
+            ->assertOk()
+            ->assertSee('Ajukan Pengembalian Dana')
+            ->assertSee('Tagihan Aktif');
+
+        // Tamu mengirim rekening pengembalian dana setelah pembatalan.
+        $this->actingAs($this->user)
+            ->post(route('my.bookings.refund', $dpBooking->booking_code), [
+                'refund_bank' => 'Mandiri',
+                'refund_account_number' => '9988776655',
+                'refund_account_name' => 'Tamu Uji Refund',
+            ])
+            ->assertRedirect(route('my.bookings.show', $dpBooking->booking_code));
+
+        $cancellation = Cancellation::where('booking_id', $dpBooking->id)->firstOrFail();
+        $this->assertSame('pending', $cancellation->refund_status);
+        $this->assertSame(330000.0, (float) $cancellation->refund_amount);
+
+        // Staf menyelesaikan refund -> status pembayaran booking menjadi refunded.
+        $this->actingAs($receptionist)
+            ->post(route('staff.cancellations.refund', $cancellation), [
+                'refund_reference' => 'TRF-CANCEL-01',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(Booking::PAYMENT_REFUNDED, $dpBooking->refresh()->payment_status);
+        $this->assertSame('done', $cancellation->refresh()->refund_status);
+    }
+
     public function test_pembatalan_di_atas_h3_refund_eligible_dan_voucher_dilepas(): void
     {
         $booking = $this->confirmedBooking('2026-12-10', '2026-12-12', ['voucher_code' => 'HEMAT20']);

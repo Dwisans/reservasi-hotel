@@ -33,7 +33,7 @@ class WalkInBookingRequest extends FormRequest
             'customer_email' => ['nullable', 'email', 'max:150'],
             'identity_type' => ['nullable', 'in:ktp,passport'],
             'identity_number' => ['nullable', 'string', 'max:50'],
-            'check_in_date' => ['required', 'date_format:Y-m-d'],
+            'check_in_date' => ['required', 'date_format:Y-m-d', 'date_equals:'.now()->toDateString()],
             'check_out_date' => ['required', 'date_format:Y-m-d', 'after:check_in_date'],
             'adults' => ['required', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
@@ -51,6 +51,13 @@ class WalkInBookingRequest extends FormRequest
         $this->merge([
             'customer_email' => $this->input('customer_email') ?: 'walkin@hotel.local',
         ]);
+    }
+
+    public function messages(): array
+    {
+        return [
+            'check_in_date.date_equals' => 'Check-in di tempat (walk-in) hanya untuk hari ini. Pemesanan tanggal mendatang wajib melalui reservasi online.',
+        ];
     }
 
     /** Hanya kamar fisik yang masih available yang boleh dipilih. */

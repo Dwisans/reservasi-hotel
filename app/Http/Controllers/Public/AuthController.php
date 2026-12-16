@@ -24,8 +24,27 @@ use Illuminate\View\View;
 class AuthController extends Controller
 {
     /** GET /login */
-    public function showLogin(): View
+    public function showLogin(Request $request): View
     {
+        if (! $request->session()->has('url.intended')) {
+            $referer = (string) $request->headers->get('referer', '');
+            if ($referer !== '') {
+                $parsed = parse_url($referer);
+                $host = $parsed['host'] ?? null;
+                $path = $parsed['path'] ?? '/';
+
+                $isSameHost = $host === null || strcasecmp($host, $request->getHost()) === 0;
+                $isIgnoredPath = preg_match(
+                    '#^/(login|register|forgot-password|reset-password|logout|api|dashboard|admin|receptionist|housekeeping)(/|$)#i',
+                    $path
+                ) === 1;
+
+                if ($isSameHost && ! $isIgnoredPath) {
+                    $request->session()->put('url.intended', $referer);
+                }
+            }
+        }
+
         return view('auth.login');
     }
 
@@ -36,6 +55,23 @@ class AuthController extends Controller
 
         // Cegah session fixation setelah login berhasil.
         $request->session()->regenerate();
+
+        $user = $request->user();
+        $isStaff = $user && in_array($user->role, [
+            User::ROLE_ADMIN,
+            User::ROLE_RECEPTIONIST,
+            User::ROLE_HOUSEKEEPING,
+        ], true);
+
+        if ($isStaff) {
+            $intended = (string) $request->session()->pull('url.intended', '');
+            $intendedPath = (string) (parse_url($intended, PHP_URL_PATH) ?: '');
+            if ($intendedPath !== '' && preg_match('#^/(dashboard|admin|receptionist|housekeeping)(/|$)#i', $intendedPath) === 1) {
+                return redirect()->to($intended);
+            }
+
+            return redirect()->route('admin.dashboard');
+        }
 
         return redirect()->intended(route('my.bookings.index'));
     }

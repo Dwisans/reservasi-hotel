@@ -18,7 +18,10 @@
                     <h1 class="pg-title">Master Data</h1>
                     <p>Nomor kamar fisik, lantai, tipe kamar, dan statusnya.</p>
                 </div>
-                <a href="{{ route('admin.rooms.create') }}" class="btn btn-primary btn-sm">Tambah Kamar</a>
+                <a href="{{ route('admin.rooms.create') }}" class="btn btn-primary btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="plus" style="width:14px;height:14px;"></i></span>
+                    Tambah Kamar
+                </a>
             </div>
         </div>
 
@@ -26,12 +29,12 @@
             @include('admin.master._tabs')
 
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Kamar</h6>
                     <form action="{{ route('admin.rooms.index') }}" method="GET" class="d-flex flex-wrap gap-2">
-                        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control form-control-sm"
-                            placeholder="Cari nomor kamar" style="min-width:160px">
-                        <select name="room_type_id" class="form-select form-select-sm" style="min-width:160px">
+                        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control form-control-sm w-auto flex-grow-1"
+                            placeholder="Cari nomor kamar">
+                        <select name="room_type_id" class="form-select form-select-sm w-auto flex-grow-1">
                             <option value="">Semua tipe</option>
                             @foreach ($roomTypes as $type)
                                 <option value="{{ $type->id }}" @selected((string) ($filters['room_type_id'] ?? '') === (string) $type->id)>
@@ -39,7 +42,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <select name="status" class="form-select form-select-sm" style="min-width:150px">
+                        <select name="status" class="form-select form-select-sm w-auto flex-grow-1">
                             <option value="">Semua status</option>
                             @foreach ($statuses as $status)
                                 <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>

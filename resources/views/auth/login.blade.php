@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Masuk — Hotel Nusantara')
+@section('title', 'Masuk — The Manuk')
 
 @section('content')
     <main>
@@ -14,13 +14,13 @@
                             <div class="row g-0">
                                 <div class="col-lg-5 d-none d-lg-block relative">
                                     <img src="{{ asset('landing/images/hotel/suite-room/kamar-2-utama.webp') }}"
-                                        alt="Hotel Nusantara" class="w-100 h-100"
+                                        alt="The Manuk" class="w-100 h-100"
                                         style="object-fit: cover; min-height: 460px;">
                                     <div class="abs bottom-0 start-0 w-100 p-4 text-light"
                                         style="background: linear-gradient(to top, rgba(0,0,0,.82), rgba(0,0,0,0));">
-                                        <span class="badge bg-color text-white mb-2">Hotel Nusantara</span>
+                                        <span class="badge bg-color text-white mb-2">The Manuk</span>
                                         <h4 class="text-white mb-1">Selamat Datang Kembali</h4>
-                                        <p class="fs-13 mb-0 op-9">Kelola reservasi, unduh E-Voucher, dan ajukan
+                                        <p class="fs-13 mb-0 op-9">Kelola reservasi, unduh Invoice, dan ajukan
                                             reschedule kapan saja dengan mudah.</p>
                                     </div>
                                 </div>

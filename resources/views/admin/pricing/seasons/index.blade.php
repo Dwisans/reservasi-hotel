@@ -8,7 +8,10 @@
                     <h1 class="pg-title">Tarif &amp; Promo</h1>
                     <p>Periode high season menimpa tarif weekend dan weekday pada rentang tanggalnya.</p>
                 </div>
-                <a href="{{ route('admin.pricing.seasons.create') }}" class="btn btn-primary btn-sm">Tambah Periode</a>
+                <a href="{{ route('admin.pricing.seasons.create') }}" class="btn btn-primary btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="plus" style="width:14px;height:14px;"></i></span>
+                    Tambah Periode
+                </a>
             </div>
         </div>
 
@@ -16,10 +19,10 @@
             @include('admin.pricing._tabs')
 
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar High Season</h6>
-                    <form action="{{ route('admin.pricing.seasons.index') }}" method="GET" class="d-flex gap-2">
-                        <select name="room_type_id" class="form-select form-select-sm" style="min-width:180px">
+                    <form action="{{ route('admin.pricing.seasons.index') }}" method="GET" class="d-flex flex-wrap gap-2">
+                        <select name="room_type_id" class="form-select form-select-sm w-auto flex-grow-1">
                             <option value="">Semua tipe</option>
                             @foreach ($roomTypes as $type)
                                 <option value="{{ $type->id }}" @selected((string) $roomTypeId === (string) $type->id)>

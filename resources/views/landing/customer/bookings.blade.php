@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Reservasi Saya — Hotel Nusantara')
+@section('title', 'Reservasi Saya — The Manuk')
 
 @section('content')
     @php
@@ -11,6 +11,7 @@
             'confirmed' => 'Terkonfirmasi',
             'checked_in' => 'Sedang Menginap',
             'checked_out' => 'Selesai',
+            'cancellation_requested' => 'Menunggu Pembatalan',
             'cancelled' => 'Dibatalkan',
             'expired' => 'Kedaluwarsa',
         ];
@@ -26,7 +27,7 @@
                     <div>
                         <div class="subtitle s2 mb-2">Dasbor Tamu</div>
                         <h1 class="mb-1">Reservasi Saya</h1>
-                        <p class="text-muted fs-14 mb-0">Pantau status pesanan, unduh E-Voucher, dan kelola jadwal menginap Anda.</p>
+                        <p class="text-muted fs-14 mb-0">Pantau status pesanan, unduh invoice, dan kelola jadwal menginap Anda.</p>
                     </div>
                     <a href="{{ route('rooms.index') }}" class="btn-main fx-slide">
                         <span>Pesan Kamar Baru</span>
@@ -81,8 +82,31 @@
                                     <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                         <span class="fw-bold text-dark font-monospace">{{ $booking->booking_code }}</span>
                                         <x-status-badge :status="$booking->status" />
+                                        @php
+                                            $paidSum = (float) $booking->payments->where('status', 'success')->sum('amount');
+                                            if ($paidSum <= 0 && in_array($booking->payment_status, ['paid', 'refunded'], true)) {
+                                                $paidSum = (float) $booking->total_amount;
+                                            } elseif ($paidSum <= 0 && $booking->payment_status === 'dp_paid') {
+                                                $paidSum = (float) $booking->dp_amount;
+                                            }
+                                        @endphp
+                                        @if ($booking->cancellation?->refund_status === 'done' || $booking->payment_status === 'refunded')
+                                            <x-status-badge status="refunded" />
+                                        @elseif ($booking->cancellation?->refund_eligible && $booking->cancellation?->refund_status === 'pending')
+                                            <x-status-badge status="refund_pending" />
+                                        @elseif ($booking->status === 'cancelled' && $paidSum > 0)
+                                            <x-status-badge status="refund_available" />
+                                        @endif
                                     </div>
-                                    <h5 class="mb-1">{{ $roomType?->name ?? 'Tipe kamar' }}</h5>
+                                    @php
+                                        $roomNums = $booking->details->map(fn ($d) => $d->room?->room_number)->filter()->values();
+                                    @endphp
+                                    <h5 class="mb-1">
+                                        {{ $roomType?->name ?? 'Tipe kamar' }}
+                                        @if ($roomNums->isNotEmpty())
+                                            <span class="badge bg-light text-dark border fs-12 ms-1">Kamar {{ $roomNums->join(', ') }}</span>
+                                        @endif
+                                    </h5>
                                     <div class="fs-14 text-muted">
                                         <i class="icofont-calendar me-1 id-color"></i>
                                         {{ $booking->check_in_date->translatedFormat('d M Y') }} –
@@ -96,15 +120,31 @@
                                 </div>
 
                                 <div class="col-md-4 col-lg-3">
-                                    <div class="fs-13 text-muted">Total pesanan</div>
-                                    <div class="fw-bold fs-20 id-color">
-                                        Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}
-                                    </div>
-                                    @if ($booking->status === 'pending_payment' && $booking->expires_at !== null)
-                                        <div class="fs-12 text-danger mt-1">
-                                            <i class="icofont-clock-time me-1"></i>Bayar sebelum
-                                            {{ $booking->expires_at->translatedFormat('d M Y, H:i') }}
+                                    @if ($booking->status === 'cancelled')
+                                        <div class="fs-13 text-muted">Tagihan aktif</div>
+                                        <div class="fw-bold fs-20 text-dark">Rp 0</div>
+                                        @if ($paidSum > 0)
+                                            <div class="fs-12 {{ $booking->cancellation?->refund_status === 'done' ? 'text-success' : 'text-info' }} mt-1">
+                                                {{ $booking->cancellation?->refund_status === 'done' ? 'Dana dikembalikan:' : 'Terbayar (bisa refund):' }}
+                                                Rp {{ number_format((float) ($booking->cancellation?->refund_amount ?: $paidSum), 0, ',', '.') }}
+                                            </div>
+                                        @endif
+                                    @else
+                                        <div class="fs-13 text-muted">Total pesanan</div>
+                                        <div class="fw-bold fs-20 id-color">
+                                            Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}
                                         </div>
+                                        @if ((float) $booking->remaining_amount > 0)
+                                            <div class="fs-12 text-danger mt-1">
+                                                Sisa tagihan: Rp {{ number_format((float) $booking->remaining_amount, 0, ',', '.') }}
+                                            </div>
+                                        @endif
+                                        @if ($booking->status === 'pending_payment' && $booking->expires_at !== null)
+                                            <div class="fs-12 text-danger mt-1">
+                                                <i class="icofont-clock-time me-1"></i>Bayar sebelum
+                                                {{ $booking->expires_at->translatedFormat('d M Y, H:i') }}
+                                            </div>
+                                        @endif
                                     @endif
                                 </div>
 

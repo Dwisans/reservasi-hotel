@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Verifikasi Pembayaran — Hotel Nusantara')
+@section('title', 'Verifikasi Pembayaran — The Manuk')
 
 @section('content')
     @php
@@ -28,8 +28,8 @@
 
         <div class="hk-pg-body">
             <div class="card card-border">
-                <div class="card-header pb-0 border-bottom-0">
-                    <ul class="nav nav-line nav-light nav-tabs">
+                <div class="card-header pb-0 border-bottom-0 overflow-auto">
+                    <ul class="nav nav-line nav-light nav-tabs flex-nowrap text-nowrap">
                         @foreach ($filters as $value => $label)
                             <li class="nav-item">
                                 <a class="nav-link {{ ($status ?? '') === $value ? 'active' : '' }}"
@@ -82,11 +82,20 @@
                                         </td>
                                         <td class="fs-7 text-muted">{{ $payment->created_at->translatedFormat('d M Y H:i') }}</td>
                                         <td><x-status-badge :status="$payment->status" /></td>
-                                        <td class="text-end">
+                                        <td class="text-end text-nowrap">
                                             @if ($payment->payment_type === 'manual' && $payment->status === 'pending')
                                                 <button type="button" class="btn btn-sm btn-primary"
                                                     data-bs-toggle="modal" data-bs-target="#pay{{ $payment->id }}">
                                                     Tinjau
+                                                </button>
+                                            @elseif ($payment->payment_type === 'gateway' && $payment->status === 'pending')
+                                                <form action="{{ route('staff.payments.sync', $payment) }}" method="POST" class="d-inline">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-sm btn-outline-primary">Cek Status</button>
+                                                </form>
+                                                <button type="button" class="btn btn-sm btn-outline-light text-dark"
+                                                    data-bs-toggle="modal" data-bs-target="#pay{{ $payment->id }}">
+                                                    Detail
                                                 </button>
                                             @else
                                                 <button type="button" class="btn btn-sm btn-outline-light text-dark"
@@ -161,6 +170,16 @@
                         @if (filled($payment->notes))
                             <div class="alert alert-light border fs-7">
                                 <strong>Catatan:</strong> {{ $payment->notes }}
+                                @if (filled($payment->transaction_id) || filled($payment->snap_order_id))
+                                    <div class="mt-1 text-muted font-monospace fs-8">
+                                        @if (filled($payment->snap_order_id))
+                                            Order ID: {{ $payment->snap_order_id }}
+                                        @endif
+                                        @if (filled($payment->transaction_id))
+                                            · Transaksi ID: {{ $payment->transaction_id }}
+                                        @endif
+                                    </div>
+                                @endif
                             </div>
                         @endif
 

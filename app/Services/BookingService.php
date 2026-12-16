@@ -43,14 +43,25 @@ class BookingService
     public function createBooking(array $data, ?int $userId = null): Booking
     {
         return DB::transaction(function () use ($data, $userId) {
+            $roomTypeId = (int) $data['room_type_id'];
+            $roomsCount = max(1, (int) ($data['rooms'] ?? 1));
+
             $this->availability->lockAndValidateQuota(
-                (int) $data['room_type_id'],
+                $roomTypeId,
                 $data['check_in_date'],
                 $data['check_out_date'],
-                (int) $data['rooms']
+                $roomsCount
             );
 
-            return $this->persistBooking($data, $userId, Booking::STATUS_PENDING_PAYMENT);
+            $selectedRooms = $this->resolveSelectedRooms(
+                $data,
+                $roomTypeId,
+                $data['check_in_date'],
+                $data['check_out_date'],
+                $roomsCount
+            );
+
+            return $this->persistBooking($data, $userId, Booking::STATUS_PENDING_PAYMENT, null, $selectedRooms);
         });
     }
 
@@ -74,10 +85,23 @@ class BookingService
                 throw new RoomUnavailableException('Kamar yang dipilih sedang tidak tersedia.');
             }
 
+            $free = $this->availability->getAvailablePhysicalRooms(
+                (int) $data['room_type_id'],
+                $data['check_in_date'],
+                $data['check_out_date']
+            );
+
+            if (! $free->contains('id', $room->id)) {
+                throw new RoomUnavailableException("Kamar nomor {$room->room_number} sudah terpesan pada tanggal tersebut.");
+            }
+
             $booking = $this->persistBooking($data, null, Booking::STATUS_CHECKED_IN, $room);
 
             // Kamar fisik langsung ditempati agar tidak terpilih walk-in lain.
             $room->update(['status' => Room::STATUS_OCCUPIED]);
+            if (auth()->id() !== null) {
+                $this->logRoomStatus($room, Room::STATUS_AVAILABLE, Room::STATUS_OCCUPIED, (int) auth()->id(), 'Walk-in check-in.');
+            }
 
             return $booking;
         });
@@ -104,6 +128,12 @@ class BookingService
 
                         $this->releaseVoucher($booking);
                         $booking->update(['status' => Booking::STATUS_EXPIRED]);
+                        $booking->payments()
+                            ->where('status', Payment::STATUS_PENDING)
+                            ->update([
+                                'status' => Payment::STATUS_FAILED,
+                                'notes' => 'Kedaluwarsa karena melewati batas pembayaran.',
+                            ]);
                         $this->logStatus(
                             $booking,
                             $oldStatus,
@@ -128,9 +158,10 @@ class BookingService
         Booking $booking,
         CarbonInterface|string $newIn,
         CarbonInterface|string $newOut,
-        ?int $requestedBy = null
+        ?int $requestedBy = null,
+        ?int $requestedRoomId = null
     ): Booking {
-        return DB::transaction(function () use ($booking, $newIn, $newOut, $requestedBy) {
+        return DB::transaction(function () use ($booking, $newIn, $newOut, $requestedBy, $requestedRoomId) {
             $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             // 1. Hanya booking terkonfirmasi yang boleh dijadwalkan ulang.
@@ -155,9 +186,10 @@ class BookingService
                 throw new InvalidArgumentException('Tanggal menginap baru tidak valid.');
             }
 
-            $detail = $booking->details()->with('roomType')->firstOrFail();
+            $details = $booking->details()->with('roomType')->get();
+            $detail = $details->firstOrFail();
             $roomType = $detail->roomType;
-            $rooms = max(1, (int) $detail->quantity);
+            $rooms = max(1, (int) $details->sum('quantity'));
 
             // 4. Kuota tanggal baru; booking ini dikecualikan agar tidak menghitung dirinya sendiri.
             $this->availability->lockAndValidateQuota($roomType->id, $newIn, $newOut, $rooms, $booking->id);
@@ -165,14 +197,45 @@ class BookingService
             $oldIn = $booking->check_in_date->toDateString();
             $oldOut = $booking->check_out_date->toDateString();
             $oldTotal = (float) $booking->total_amount;
+            $alreadyPaid = $this->paidAmount($booking, $oldTotal);
 
-            // 5. Tarif baru mengikuti PricingService (bukan hitungan sendiri).
+            // 5. Tarif baru mengikuti PricingService (termasuk add-on per malam bila durasi berubah).
             $nights = $this->pricing->getDailyRateBreakdown($roomType, $newIn, $newOut);
+            $newNightsCount = count($nights);
             $newSubtotal = round(array_sum(array_column($nights, 'price')) * $rooms, 2);
+
+            $booking->loadMissing('addons.addon');
+            $newAddonTotal = (float) $booking->addon_total;
+            if ($booking->addons->isNotEmpty()) {
+                $newAddonTotal = 0.0;
+                foreach ($booking->addons as $bookingAddon) {
+                    $addonModel = $bookingAddon->addon;
+                    if ($addonModel !== null) {
+                        $multiplier = match ($addonModel->unit_type) {
+                            Addon::UNIT_PER_NIGHT => $newNightsCount,
+                            Addon::UNIT_PER_PERSON => max(1, (int) $booking->adults),
+                            default => 1,
+                        };
+                        $lineTotal = round((float) $bookingAddon->unit_price * (int) $bookingAddon->quantity * $multiplier, 2);
+                        if ((float) $bookingAddon->total_price !== $lineTotal) {
+                            $bookingAddon->update(['total_price' => $lineTotal]);
+                        }
+                        $newAddonTotal += $lineTotal;
+                    } else {
+                        $newAddonTotal += (float) $bookingAddon->total_price;
+                    }
+                }
+                $newAddonTotal = round($newAddonTotal, 2);
+            }
+
             $rate = (float) config('booking.tax_rate') + (float) config('booking.service_charge_rate');
-            $newTax = round(($newSubtotal + (float) $booking->addon_total - (float) $booking->discount_amount) * $rate / 100, 2);
-            $newTotal = round($newSubtotal + (float) $booking->addon_total - (float) $booking->discount_amount + $newTax, 2);
+            $newTax = round(max(0, $newSubtotal + $newAddonTotal - (float) $booking->discount_amount) * $rate / 100, 2);
+            $newTotal = round(max(0, $newSubtotal + $newAddonTotal - (float) $booking->discount_amount + $newTax), 2);
             $newDp = $booking->payment_scheme === Booking::SCHEME_DP ? round($newTotal / 2, 2) : $newTotal;
+            $newRemaining = max(0.0, round($newTotal - $alreadyPaid, 2));
+            $newPaymentStatus = $newRemaining <= 0.0
+                ? Booking::PAYMENT_PAID
+                : ($alreadyPaid > 0.0 ? Booking::PAYMENT_DP_PAID : Booking::PAYMENT_UNPAID);
 
             Reschedule::create([
                 'booking_id' => $booking->id,
@@ -189,17 +252,39 @@ class BookingService
             $booking->update([
                 'check_in_date' => $newIn,
                 'check_out_date' => $newOut,
-                'total_nights' => count($nights),
+                'total_nights' => $newNightsCount,
                 'subtotal' => $newSubtotal,
+                'addon_total' => $newAddonTotal,
                 'tax_amount' => $newTax,
                 'total_amount' => $newTotal,
                 'dp_amount' => $newDp,
-                'remaining_amount' => round($newTotal - $newDp, 2),
+                'remaining_amount' => $newRemaining,
+                'payment_status' => $newPaymentStatus,
                 'reschedule_count' => (int) $booking->reschedule_count + 1,
             ]);
 
+            $freeRoomIds = $this->availability
+                ->getAvailablePhysicalRooms($roomType->id, $newIn, $newOut, $booking->id)
+                ->pluck('id')
+                ->all();
+
             // Rincian tarif per malam ikut diganti agar invoice tidak menampilkan tanggal lama.
-            $detail->update(['price_per_night' => $nights]);
+            // Pastikan unit kamar pada tanggal baru bebas konflik: pakai pilihan tamu bila valid,
+            // pertahankan kamar lama bila masih bebas, atau alihkan otomatis ke unit bebas pertama.
+            foreach ($details as $bookingDetail) {
+                $updates = ['price_per_night' => $nights];
+
+                if ($requestedRoomId !== null) {
+                    if (! in_array($requestedRoomId, $freeRoomIds, true)) {
+                        throw new RoomUnavailableException('Kamar pilihan sudah dipesan pada tanggal baru. Silakan pilih kamar lain.');
+                    }
+                    $updates['room_id'] = $requestedRoomId;
+                } elseif ($bookingDetail->room_id !== null && ! in_array((int) $bookingDetail->room_id, $freeRoomIds, true)) {
+                    $updates['room_id'] = $freeRoomIds[0] ?? null;
+                }
+
+                $bookingDetail->update($updates);
+            }
 
             $this->logStatus(
                 $booking,
@@ -214,8 +299,391 @@ class BookingService
     }
 
     /**
-     * Pembatalan oleh tamu. Kuota & voucher langsung dilepas; refund
-     * diproses manual admin bila memenuhi syarat H-3 (PRD.md §2.3.5).
+     * Pengajuan pembatalan oleh tamu: status berubah menjadi `cancellation_requested`,
+     * kuota kamar tetap terkunci sampai resepsionis menyetujui atau menolak.
+     */
+    public function requestCancellation(
+        Booking $booking,
+        string $reason,
+        ?int $requestedBy = null,
+        array $refundData = []
+    ): Booking {
+        return DB::transaction(function () use ($booking, $reason, $requestedBy, $refundData) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            $cancellable = [
+                Booking::STATUS_PENDING_PAYMENT,
+                Booking::STATUS_WAITING_VERIFICATION,
+                Booking::STATUS_CONFIRMED,
+            ];
+
+            if (! in_array($booking->status, $cancellable, true)) {
+                throw new InvalidArgumentException('Booking pada status ini tidak dapat diajukan pembatalan.');
+            }
+
+            if ($booking->cancellation()->where('status', Cancellation::STATUS_PENDING)->exists()) {
+                throw new InvalidArgumentException('Pengajuan pembatalan untuk booking ini sedang menunggu konfirmasi.');
+            }
+
+            $minHours = (int) config('booking.reschedule_min_hours', 72);
+            $deadline = $booking->check_in_date->copy()->startOfDay()->subHours($minHours);
+            $paidAmount = $this->paidAmount($booking);
+            $eligible = now()->lte($deadline) && $paidAmount > 0;
+
+            $oldStatus = $booking->status;
+
+            Cancellation::create([
+                'booking_id' => $booking->id,
+                'request_type' => Cancellation::TYPE_CANCELLATION,
+                'previous_status' => $oldStatus,
+                'status' => Cancellation::STATUS_PENDING,
+                'reason' => $reason,
+                'refund_eligible' => $eligible,
+                'refund_amount' => $eligible ? $paidAmount : 0,
+                'refund_status' => $eligible ? 'pending' : null,
+                'refund_bank' => $eligible && filled($refundData['refund_bank'] ?? null) ? trim((string) $refundData['refund_bank']) : null,
+                'refund_account_number' => $eligible && filled($refundData['refund_account_number'] ?? null) ? trim((string) $refundData['refund_account_number']) : null,
+                'refund_account_name' => $eligible && filled($refundData['refund_account_name'] ?? null) ? trim((string) $refundData['refund_account_name']) : null,
+            ]);
+
+            $booking->update([
+                'status' => Booking::STATUS_CANCELLATION_REQUESTED,
+                'expires_at' => null,
+            ]);
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CANCELLATION_REQUESTED,
+                $requestedBy,
+                'Pengajuan pembatalan oleh tamu: '.$reason
+            );
+
+            return $booking->fresh(['cancellation']);
+        });
+    }
+
+    /**
+     * Persetujuan pembatalan oleh resepsionis: melepas kamar & voucher serta menandai cancelled.
+     */
+    public function approveCancellation(
+        Booking $booking,
+        int $staffId,
+        ?string $staffNote = null,
+        bool $markRefundDone = false,
+        ?string $refundReference = null
+    ): Booking {
+        return DB::transaction(function () use ($booking, $staffId, $staffNote, $markRefundDone, $refundReference) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== Booking::STATUS_CANCELLATION_REQUESTED) {
+                throw new InvalidArgumentException('Booking tidak sedang menunggu konfirmasi pembatalan.');
+            }
+
+            $cancellation = $booking->cancellation()->where('status', Cancellation::STATUS_PENDING)->latest()->first()
+                ?? $booking->cancellation()->latest()->first();
+
+            $refundFinalDone = false;
+
+            if ($cancellation !== null) {
+                $refundFinalDone = $cancellation->refund_eligible && $markRefundDone;
+                $refundAmount = (float) $cancellation->refund_amount > 0
+                    ? (float) $cancellation->refund_amount
+                    : ($cancellation->refund_eligible ? $this->paidAmount($booking) : 0.0);
+
+                $cancellation->update([
+                    'status' => Cancellation::STATUS_APPROVED,
+                    'staff_note' => $staffNote ?: null,
+                    'refund_amount' => $refundAmount,
+                    'refund_status' => $cancellation->refund_eligible
+                        ? ($refundFinalDone ? 'done' : 'pending')
+                        : null,
+                    'refund_reference' => $refundFinalDone && filled($refundReference) ? trim($refundReference) : $cancellation->refund_reference,
+                    'refund_completed_at' => $refundFinalDone ? now() : null,
+                    'processed_by' => $staffId,
+                    'processed_at' => now(),
+                ]);
+            }
+
+            $oldStatus = $booking->status;
+
+            $this->releaseVoucher($booking);
+
+            $booking->update([
+                'status' => Booking::STATUS_CANCELLED,
+                'payment_status' => $refundFinalDone ? Booking::PAYMENT_REFUNDED : $booking->payment_status,
+                'remaining_amount' => 0,
+                'expires_at' => null,
+            ]);
+
+            $booking->payments()
+                ->where('status', Payment::STATUS_PENDING)
+                ->update([
+                    'status' => Payment::STATUS_FAILED,
+                    'notes' => 'Dibatalkan karena pengajuan pembatalan disetujui resepsionis.',
+                ]);
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CANCELLED,
+                $staffId,
+                'Pembatalan disetujui resepsionis'.($staffNote ? ': '.$staffNote : '.')
+            );
+
+            return $booking->fresh(['cancellation']);
+        });
+    }
+
+    /**
+     * Pengajuan pengembalian dana oleh tamu untuk kelebihan bayar reschedule
+     * atau pelengkapan rekening pengembalian dana pada pembatalan yang disetujui.
+     */
+    public function requestRefund(Booking $booking, array $refundData, ?int $requestedBy = null): Cancellation
+    {
+        return DB::transaction(function () use ($booking, $refundData, $requestedBy) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            $bank = trim((string) ($refundData['refund_bank'] ?? ''));
+            $accountNumber = trim((string) ($refundData['refund_account_number'] ?? ''));
+            $accountName = trim((string) ($refundData['refund_account_name'] ?? ''));
+
+            if ($bank === '' || $accountNumber === '' || $accountName === '') {
+                throw new InvalidArgumentException('Data bank/e-wallet, nomor rekening, dan nama pemilik wajib diisi.');
+            }
+
+            $existing = $booking->cancellation()->latest()->first();
+            $paid = $this->paidAmount($booking);
+
+            // Kasus 1: Booking sudah dibatalkan (lengkapi/perbarui rekening refund selama dana belum dikembalikan).
+            if ($booking->status === Booking::STATUS_CANCELLED) {
+                if ($paid <= 0.0) {
+                    throw new InvalidArgumentException('Tidak terdapat pembayaran pada booking ini untuk dikembalikan.');
+                }
+
+                if ($existing !== null && $existing->refund_status === 'done') {
+                    throw new InvalidArgumentException('Pengembalian dana untuk pembatalan ini sudah selesai diproses.');
+                }
+
+                $refundAmt = ($existing && (float) $existing->refund_amount > 0) ? (float) $existing->refund_amount : $paid;
+                $reasonText = trim((string) ($refundData['reason'] ?? ''));
+
+                if ($existing !== null) {
+                    $existing->update([
+                        'request_type' => Cancellation::TYPE_CANCELLATION,
+                        'refund_eligible' => true,
+                        'refund_amount' => $refundAmt,
+                        'refund_status' => 'pending',
+                        'refund_bank' => $bank,
+                        'refund_account_number' => $accountNumber,
+                        'refund_account_name' => $accountName,
+                        'reason' => $reasonText !== '' ? $existing->reason.' — '.$reasonText : $existing->reason,
+                    ]);
+                    $result = $existing->fresh();
+                } else {
+                    $result = Cancellation::create([
+                        'booking_id' => $booking->id,
+                        'request_type' => Cancellation::TYPE_CANCELLATION,
+                        'previous_status' => Booking::STATUS_CONFIRMED,
+                        'status' => Cancellation::STATUS_APPROVED,
+                        'reason' => $reasonText !== '' ? $reasonText : 'Pengajuan pengembalian dana pembatalan.',
+                        'refund_eligible' => true,
+                        'refund_amount' => $refundAmt,
+                        'refund_status' => 'pending',
+                        'refund_bank' => $bank,
+                        'refund_account_number' => $accountNumber,
+                        'refund_account_name' => $accountName,
+                        'processed_by' => $requestedBy,
+                    ]);
+                }
+
+                $this->logStatus(
+                    $booking,
+                    $booking->status,
+                    $booking->status,
+                    $requestedBy,
+                    sprintf('Pengajuan pengembalian dana Rp %s dikirim ke rekening %s %s.', number_format($refundAmt, 0, ',', '.'), $bank, $accountNumber)
+                );
+
+                return $result;
+            }
+
+            if ($existing !== null && $existing->request_type === Cancellation::TYPE_CANCELLATION) {
+                if (! $existing->refund_eligible || $existing->refund_status === 'done') {
+                    throw new InvalidArgumentException('Pengembalian dana untuk pembatalan ini sudah diproses atau tidak memenuhi syarat.');
+                }
+
+                $refundAmt = (float) $existing->refund_amount > 0 ? (float) $existing->refund_amount : $paid;
+                $existing->update([
+                    'refund_amount' => $refundAmt,
+                    'refund_bank' => $bank,
+                    'refund_account_number' => $accountNumber,
+                    'refund_account_name' => $accountName,
+                ]);
+
+                return $existing->fresh();
+            }
+
+            // Kasus 2: Kelebihan bayar akibat reschedule ke tarif lebih murah.
+            $overpaid = max(0.0, round($paid - (float) $booking->total_amount, 2));
+
+            if ($overpaid <= 0.0) {
+                throw new InvalidArgumentException('Tidak terdapat kelebihan pembayaran yang dapat diajukan pengembalian dana.');
+            }
+
+            if ($existing !== null && $existing->request_type === Cancellation::TYPE_RESCHEDULE_OVERPAYMENT) {
+                if ($existing->refund_status === 'done') {
+                    throw new InvalidArgumentException('Pengembalian selisih dana sudah selesai diproses.');
+                }
+
+                $existing->update([
+                    'refund_amount' => $overpaid,
+                    'refund_bank' => $bank,
+                    'refund_account_number' => $accountNumber,
+                    'refund_account_name' => $accountName,
+                ]);
+
+                return $existing->fresh();
+            }
+
+            $created = Cancellation::create([
+                'booking_id' => $booking->id,
+                'request_type' => Cancellation::TYPE_RESCHEDULE_OVERPAYMENT,
+                'previous_status' => $booking->status,
+                'status' => Cancellation::STATUS_APPROVED,
+                'reason' => trim((string) ($refundData['reason'] ?? 'Pengembalian selisih biaya setelah ganti jadwal (reschedule).')),
+                'refund_eligible' => true,
+                'refund_amount' => $overpaid,
+                'refund_status' => 'pending',
+                'refund_bank' => $bank,
+                'refund_account_number' => $accountNumber,
+                'refund_account_name' => $accountName,
+                'processed_by' => $requestedBy,
+            ]);
+
+            $this->logStatus(
+                $booking,
+                $booking->status,
+                $booking->status,
+                $requestedBy,
+                sprintf('Pengajuan pengembalian selisih dana Rp %s dikirim ke rekening %s %s.', number_format($overpaid, 0, ',', '.'), $bank, $accountNumber)
+            );
+
+            return $created;
+        });
+    }
+
+    /**
+     * Penyelesaian transfer pengembalian dana oleh resepsionis / admin.
+     */
+    public function completeRefund(
+        Cancellation $cancellation,
+        int $staffId,
+        ?string $reference = null,
+        ?string $staffNote = null
+    ): Cancellation {
+        return DB::transaction(function () use ($cancellation, $staffId, $reference, $staffNote) {
+            $cancellation = Cancellation::whereKey($cancellation->id)->lockForUpdate()->firstOrFail();
+
+            if (! $cancellation->refund_eligible) {
+                throw new InvalidArgumentException('Pengajuan ini tidak memenuhi syarat pengembalian dana.');
+            }
+
+            if ($cancellation->status === Cancellation::STATUS_PENDING) {
+                throw new InvalidArgumentException('Setujui pembatalan terlebih dahulu sebelum menyelesaikan refund.');
+            }
+
+            if ($cancellation->refund_status === 'done') {
+                throw new InvalidArgumentException('Pengembalian dana sudah ditandai selesai.');
+            }
+
+            $booking = Booking::whereKey($cancellation->booking_id)->lockForUpdate()->firstOrFail();
+
+            $paid = $this->paidAmount($booking);
+            $refundAmount = (float) $cancellation->refund_amount > 0
+                ? (float) $cancellation->refund_amount
+                : ($cancellation->request_type === Cancellation::TYPE_RESCHEDULE_OVERPAYMENT
+                    ? max(0.0, round($paid - (float) $booking->total_amount, 2))
+                    : $paid);
+
+            $cancellation->update([
+                'refund_status' => 'done',
+                'refund_amount' => $refundAmount,
+                'refund_reference' => filled($reference) ? trim($reference) : null,
+                'refund_completed_at' => now(),
+                'staff_note' => filled($staffNote) ? trim($staffNote) : $cancellation->staff_note,
+                'processed_by' => $staffId,
+                'processed_at' => $cancellation->processed_at ?? now(),
+            ]);
+
+            if ($cancellation->request_type === Cancellation::TYPE_CANCELLATION || $booking->status === Booking::STATUS_CANCELLED) {
+                $booking->update([
+                    'payment_status' => Booking::PAYMENT_REFUNDED,
+                    'remaining_amount' => 0,
+                ]);
+            }
+
+            $refText = filled($reference) ? ' (Ref: '.trim($reference).')' : '';
+            $this->logStatus(
+                $booking,
+                $booking->status,
+                $booking->status,
+                $staffId,
+                sprintf('Pengembalian dana sebesar Rp %s selesai ditransfer%s.', number_format($refundAmount, 0, ',', '.'), $refText)
+            );
+
+            return $cancellation->fresh(['booking']);
+        });
+    }
+
+    /**
+     * Penolakan pengajuan pembatalan oleh resepsionis: mengembalikan booking ke status sebelumnya.
+     */
+    public function rejectCancellation(Booking $booking, int $staffId, string $staffNote): Booking
+    {
+        return DB::transaction(function () use ($booking, $staffId, $staffNote) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== Booking::STATUS_CANCELLATION_REQUESTED) {
+                throw new InvalidArgumentException('Booking tidak sedang menunggu konfirmasi pembatalan.');
+            }
+
+            $cancellation = $booking->cancellation()->where('status', Cancellation::STATUS_PENDING)->latest()->first()
+                ?? $booking->cancellation()->latest()->firstOrFail();
+
+            $restoreStatus = $cancellation->previous_status ?: Booking::STATUS_CONFIRMED;
+
+            $cancellation->update([
+                'status' => Cancellation::STATUS_REJECTED,
+                'staff_note' => $staffNote,
+                'refund_status' => $cancellation->refund_eligible ? 'rejected' : null,
+                'processed_by' => $staffId,
+                'processed_at' => now(),
+            ]);
+
+            $oldStatus = $booking->status;
+
+            $booking->update([
+                'status' => $restoreStatus,
+                'expires_at' => $restoreStatus === Booking::STATUS_PENDING_PAYMENT
+                    ? now()->addHours((int) config('booking.payment_expiry_hours', 2))
+                    : null,
+            ]);
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                $restoreStatus,
+                $staffId,
+                'Pengajuan pembatalan ditolak resepsionis: '.$staffNote
+            );
+
+            return $booking->fresh(['cancellation']);
+        });
+    }
+
+    /**
+     * Pembatalan langsung (tetap dipertahankan untuk pemanggilan internal/legacy).
      */
     public function processCancellation(Booking $booking, string $reason, ?int $requestedBy = null): Booking
     {
@@ -226,6 +694,7 @@ class BookingService
                 Booking::STATUS_PENDING_PAYMENT,
                 Booking::STATUS_WAITING_VERIFICATION,
                 Booking::STATUS_CONFIRMED,
+                Booking::STATUS_CANCELLATION_REQUESTED,
             ];
 
             if (! in_array($booking->status, $cancellable, true)) {
@@ -240,10 +709,12 @@ class BookingService
 
             Cancellation::create([
                 'booking_id' => $booking->id,
+                'previous_status' => $booking->status,
+                'status' => Cancellation::STATUS_APPROVED,
                 'reason' => $reason,
                 'refund_eligible' => $eligible,
-                // null = tidak berhak/tidak perlu refund; admin mengubah ke done/rejected.
                 'refund_status' => $eligible ? 'pending' : null,
+                'processed_at' => now(),
             ]);
 
             $oldStatus = $booking->status;
@@ -252,8 +723,16 @@ class BookingService
 
             $booking->update([
                 'status' => Booking::STATUS_CANCELLED,
+                'remaining_amount' => 0,
                 'expires_at' => null,
             ]);
+
+            $booking->payments()
+                ->where('status', Payment::STATUS_PENDING)
+                ->update([
+                    'status' => Payment::STATUS_FAILED,
+                    'notes' => 'Dibatalkan karena reservasi dibatalkan.',
+                ]);
 
             $this->logStatus(
                 $booking,
@@ -281,7 +760,8 @@ class BookingService
                 throw new InvalidArgumentException('Check-in hanya untuk booking yang sudah terkonfirmasi.');
             }
 
-            $detail = $booking->details()->firstOrFail();
+            $details = $booking->details()->get();
+            $detail = $details->firstOrFail();
 
             if ((int) $room->room_type_id !== (int) $detail->room_type_id) {
                 throw new InvalidArgumentException('Kamar tidak sesuai dengan tipe kamar pesanan.');
@@ -295,7 +775,8 @@ class BookingService
             $free = $this->availability->getAvailablePhysicalRooms(
                 $detail->room_type_id,
                 $booking->check_in_date,
-                $booking->check_out_date
+                $booking->check_out_date,
+                $booking->id
             );
 
             if (! $free->contains('id', $room->id)) {
@@ -309,19 +790,81 @@ class BookingService
             }
 
             $oldStatus = $booking->status;
+            $roomsToOccupy = [$room];
+            $usedIds = [$room->id];
 
             $detail->update(['room_id' => $room->id]);
 
-            $booking->update(array_filter([
+            foreach ($details as $extraDetail) {
+                if ($extraDetail->id === $detail->id) {
+                    continue;
+                }
+
+                $extraRoom = null;
+                if ($extraDetail->room_id !== null && ! in_array((int) $extraDetail->room_id, $usedIds, true)) {
+                    $candidate = Room::whereKey($extraDetail->room_id)->lockForUpdate()->first();
+                    if ($candidate && $candidate->status === Room::STATUS_AVAILABLE && $free->contains('id', $candidate->id)) {
+                        $extraRoom = $candidate;
+                    }
+                }
+
+                if ($extraRoom === null) {
+                    $nextFree = $free->first(fn (Room $r) => ! in_array($r->id, $usedIds, true));
+                    if ($nextFree === null) {
+                        throw new InvalidArgumentException('Unit kamar fisik tambahan yang tersedia tidak mencukupi.');
+                    }
+                    $extraRoom = Room::whereKey($nextFree->id)->lockForUpdate()->firstOrFail();
+                    $extraDetail->update(['room_id' => $extraRoom->id]);
+                }
+
+                $roomsToOccupy[] = $extraRoom;
+                $usedIds[] = $extraRoom->id;
+            }
+
+            $bookingUpdates = array_filter([
                 'status' => Booking::STATUS_CHECKED_IN,
                 'identity_type' => $identity['identity_type'] ?? $booking->identity_type,
                 'identity_number' => $identity['identity_number'] ?? $booking->identity_number,
-            ], static fn ($value) => $value !== null));
+            ], static fn ($value) => $value !== null);
 
-            $room->update(['status' => Room::STATUS_OCCUPIED]);
+            $settledNote = '';
+            $remaining = (float) $booking->remaining_amount;
+            if (! empty($identity['settle_remaining']) && $remaining > 0) {
+                $method = in_array($identity['payment_method'] ?? '', [
+                    Payment::METHOD_CASH, Payment::METHOD_EDC, Payment::METHOD_TRANSFER,
+                ], true) ? (string) $identity['payment_method'] : Payment::METHOD_CASH;
 
-            $this->logStatus($booking, $oldStatus, Booking::STATUS_CHECKED_IN, $staffId, 'Check-in ke kamar '.$room->room_number);
-            $this->logRoomStatus($room, Room::STATUS_AVAILABLE, Room::STATUS_OCCUPIED, $staffId);
+                $booking->payments()->create([
+                    'payment_type' => Payment::TYPE_MANUAL,
+                    'payment_method' => $method,
+                    'amount' => $remaining,
+                    'status' => Payment::STATUS_SUCCESS,
+                    'verified_by' => $staffId,
+                    'verified_at' => now(),
+                    'notes' => 'Pelunasan sisa tagihan saat check-in.',
+                ]);
+
+                $bookingUpdates['remaining_amount'] = 0;
+                $bookingUpdates['payment_status'] = Booking::PAYMENT_PAID;
+                $settledNote = ' (Pelunasan Rp '.number_format($remaining, 0, ',', '.').' dicatat)';
+            }
+
+            $booking->update($bookingUpdates);
+
+            $occupiedNumbers = [];
+            foreach ($roomsToOccupy as $targetRoom) {
+                $targetRoom->update(['status' => Room::STATUS_OCCUPIED]);
+                $this->logRoomStatus($targetRoom, Room::STATUS_AVAILABLE, Room::STATUS_OCCUPIED, $staffId);
+                $occupiedNumbers[] = $targetRoom->room_number;
+            }
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_CHECKED_IN,
+                $staffId,
+                'Check-in ke kamar '.implode(', ', $occupiedNumbers).$settledNote
+            );
 
             return $booking->fresh(['details.room', 'statusLogs']);
         });
@@ -352,8 +895,15 @@ class BookingService
                 throw new InvalidArgumentException('Check-out harus dicatat oleh staf.');
             }
 
-            $detail = $booking->details()->with('room')->firstOrFail();
-            $room = $detail->room;
+            $details = $booking->details()->with('room')->get();
+
+            foreach ($details as $bookingDetail) {
+                $occupiedRoom = $bookingDetail->room;
+                if ($occupiedRoom !== null) {
+                    $occupiedRoom->update(['status' => Room::STATUS_DIRTY]);
+                    $this->logRoomStatus($occupiedRoom, Room::STATUS_OCCUPIED, Room::STATUS_DIRTY, $staffId);
+                }
+            }
 
             $extraTotal = 0.0;
 
@@ -398,11 +948,6 @@ class BookingService
                 'remaining_amount' => 0,
                 'expires_at' => null,
             ]);
-
-            if ($room !== null) {
-                $room->update(['status' => Room::STATUS_DIRTY]);
-                $this->logRoomStatus($room, Room::STATUS_OCCUPIED, Room::STATUS_DIRTY, $staffId);
-            }
 
             $this->logStatus(
                 $booking,
@@ -449,11 +994,15 @@ class BookingService
 
     /**
      * Membuat booking + rincian + add-on + pemakaian voucher dalam satu transaksi.
+     *
+     * @param  array<int, Room>  $selectedRooms
      */
-    private function persistBooking(        array $data,
+    private function persistBooking(
+        array $data,
         ?int $userId,
         string $status,
-        ?Room $room = null
+        ?Room $room = null,
+        array $selectedRooms = []
     ): Booking {
         $roomType = RoomType::with(['seasonalPrices', 'amenities'])->findOrFail((int) $data['room_type_id']);
         $rooms = max(1, (int) ($data['rooms'] ?? 1));
@@ -503,13 +1052,25 @@ class BookingService
             'notes' => $data['notes'] ?? null,
         ]);
 
-        BookingDetail::create([
-            'booking_id' => $booking->id,
-            'room_type_id' => $roomType->id,
-            'quantity' => $rooms,
-            'room_id' => $room?->id,
-            'price_per_night' => $breakdown->nights,
-        ]);
+        if ($selectedRooms !== []) {
+            foreach ($selectedRooms as $chosenRoom) {
+                BookingDetail::create([
+                    'booking_id' => $booking->id,
+                    'room_type_id' => $roomType->id,
+                    'quantity' => 1,
+                    'room_id' => $chosenRoom->id,
+                    'price_per_night' => $breakdown->nights,
+                ]);
+            }
+        } else {
+            BookingDetail::create([
+                'booking_id' => $booking->id,
+                'room_type_id' => $roomType->id,
+                'quantity' => $rooms,
+                'room_id' => $room?->id,
+                'price_per_night' => $breakdown->nights,
+            ]);
+        }
 
         // Harga satuan disalin saat transaksi agar histori tidak berubah bila master berubah.
         foreach ($breakdown->addonLines as $line) {
@@ -603,6 +1164,60 @@ class BookingService
         return $voucher;
     }
 
+    /**
+     * Validasi dan kunci kamar fisik bila tamu memilih nomor kamar tertentu.
+     *
+     * @return array<int, Room>
+     */
+    private function resolveSelectedRooms(
+        array $data,
+        int $roomTypeId,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        int $roomsCount
+    ): array {
+        $ids = [];
+
+        if (! empty($data['room_ids']) && is_array($data['room_ids'])) {
+            $ids = array_values(array_unique(array_filter(array_map('intval', $data['room_ids']))));
+        } elseif (! empty($data['room_id'])) {
+            $ids = [(int) $data['room_id']];
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        if (count($ids) !== $roomsCount) {
+            throw new InvalidArgumentException("Pilih tepat {$roomsCount} nomor kamar sesuai jumlah kamar pesanan.");
+        }
+
+        $lockedRooms = Room::whereIn('id', $ids)->lockForUpdate()->get()->keyBy('id');
+
+        if ($lockedRooms->count() !== count($ids)) {
+            throw new InvalidArgumentException('Nomor kamar yang dipilih tidak valid.');
+        }
+
+        $freeRoomIds = $this->availability
+            ->getAvailablePhysicalRooms($roomTypeId, $checkIn, $checkOut)
+            ->pluck('id')
+            ->all();
+
+        $ordered = [];
+        foreach ($ids as $id) {
+            $chosen = $lockedRooms->get($id);
+            if ($chosen === null || (int) $chosen->room_type_id !== $roomTypeId) {
+                throw new InvalidArgumentException('Kamar yang dipilih tidak sesuai dengan kategori kamar.');
+            }
+            if ($chosen->status === Room::STATUS_MAINTENANCE || ! in_array($id, $freeRoomIds, true)) {
+                throw new RoomUnavailableException("Kamar nomor {$chosen->room_number} sudah tidak tersedia untuk tanggal tersebut.");
+            }
+            $ordered[] = $chosen;
+        }
+
+        return $ordered;
+    }
+
     /** Kode unik format BK-YYYYMMDD-XXXX (PRD-Backend.md §2.2). */
     private function generateBookingCode(): string
     {
@@ -611,6 +1226,29 @@ class BookingService
         } while (Booking::where('booking_code', $code)->exists());
 
         return $code;
+    }
+
+    /** Total dana yang benar-benar sudah dibayar sukses oleh tamu. */
+    public function paidAmount(Booking $booking, ?float $fallbackTotal = null): float
+    {
+        $paid = round((float) $booking->payments()
+            ->where('status', Payment::STATUS_SUCCESS)
+            ->sum('amount'), 2);
+
+        if ($paid > 0.0) {
+            return $paid;
+        }
+
+        // Fallback untuk data/fixture terkonfirmasi tanpa baris tabel payments.
+        if ($booking->payment_status === Booking::PAYMENT_PAID || $booking->payment_status === Booking::PAYMENT_REFUNDED) {
+            return round((float) ($fallbackTotal ?? $booking->total_amount), 2);
+        }
+
+        if ($booking->payment_status === Booking::PAYMENT_DP_PAID) {
+            return round((float) $booking->dp_amount, 2);
+        }
+
+        return 0.0;
     }
 
     /** Mengembalikan kuota voucher saat booking kedaluwarsa/batal. */

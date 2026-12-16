@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Reschedule Reservasi — Hotel Nusantara')
+@section('title', 'Reschedule Reservasi — The Manuk')
 
 @section('content')
     <main>
@@ -35,7 +35,12 @@
                                     <span class="badge bg-white text-dark border font-monospace">{{ $booking->booking_code }}</span>
                                 </div>
                                 <div class="fs-14">
-                                    <strong class="text-dark">{{ $roomType->name }}</strong><br>
+                                    <strong class="text-dark">
+                                        {{ $roomType->name }}
+                                        @if ($currentRoomNumber)
+                                            <span class="badge bg-white text-dark border ms-1">Kamar {{ $currentRoomNumber }}</span>
+                                        @endif
+                                    </strong><br>
                                     <i class="icofont-calendar me-1 id-color"></i>
                                     {{ $booking->check_in_date->translatedFormat('d M Y') }} –
                                     {{ $booking->check_out_date->translatedFormat('d M Y') }}
@@ -58,6 +63,7 @@
                                                 Check-in baru
                                             </label>
                                             <input type="date" id="new_check_in_date" name="new_check_in_date"
+                                                min="{{ now()->toDateString() }}"
                                                 class="form-control @error('new_check_in_date') is-invalid @enderror"
                                                 value="{{ old('new_check_in_date', $newCheckIn) }}" required>
                                             @error('new_check_in_date')
@@ -69,6 +75,7 @@
                                                 Check-out baru
                                             </label>
                                             <input type="date" id="new_check_out_date" name="new_check_out_date"
+                                                min="{{ now()->addDay()->toDateString() }}"
                                                 class="form-control @error('new_check_out_date') is-invalid @enderror"
                                                 value="{{ old('new_check_out_date', $newCheckOut) }}" required>
                                             @error('new_check_out_date')
@@ -82,19 +89,23 @@
                                     </div>
                                 </div>
 
-                                {{-- Hasil pencarian ketersediaan (AJAX) --}}
-                                <div id="availability-result" class="mb-3" style="display:none;">
-                                    <div class="alert alert-info fs-13">
-                                        <i class="icofont-info-circle me-1"></i>
-                                        <strong>{{ $availableUnits }}</strong> kamar tersedia untuk periode tersebut.
-                                    </div>
+                                {{-- Hasil pencarian ketersediaan & pilihan unit kamar (AJAX) --}}
+                                <div id="availability-result" class="mb-3" style="display:none;"></div>
+                                <div id="room-reallocation-box" class="mb-3" style="display:none;">
+                                    <label for="new_room_id" class="fw-600 fs-14 mb-1 d-block">Nomor Kamar di Tanggal Baru</label>
+                                    <select id="new_room_id" name="new_room_id" class="form-select"></select>
+                                    <div id="room-reallocation-note" class="fs-12 text-muted mt-1"></div>
                                 </div>
 
                                 <div class="bg-light rounded-1 p-3 mb-4">
-                                    <h6 class="mb-3">Estimasi Selisih Harga</h6>
+                                    <h6 class="mb-3">Estimasi Selisih Harga &amp; Tagihan</h6>
                                     <div class="d-flex justify-content-between fs-14 mb-1">
                                         <span>Total booking saat ini</span>
                                         <span>Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-14 mb-1">
+                                        <span>Sudah dibayar</span>
+                                        <span class="fw-600 text-success">Rp {{ number_format((float) ($totalPaid ?? 0), 0, ',', '.') }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between fs-14 mb-1">
                                         <span class="text-muted">Tarif baru (est.)</span>
@@ -103,6 +114,10 @@
                                     <div class="d-flex justify-content-between border-top pt-2 mt-2">
                                         <span class="fw-600">Selisih harga</span>
                                         <span class="fw-bold fs-18 id-color" id="price-diff">—</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-14 mt-2 pt-2 border-top">
+                                        <span class="fw-600 text-dark" id="remaining-label">Estimasi sisa tagihan setelah reschedule</span>
+                                        <span class="fw-bold text-dark" id="new-remaining">—</span>
                                     </div>
                                 </div>
 
@@ -116,12 +131,20 @@
             </div>
         </section>
     </main>
+@endsection
 
-@once
+@push('scripts')
     <script>
         (function () {
             var deadline = new Date('{{ $rescheduleDeadline->toIso8601String() }}').getTime();
             var now = Date.now();
+            var requiredRooms = {{ $rooms }};
+            var currentRoomId = {{ $currentRoomId ? (int) $currentRoomId : 'null' }};
+            var currentRoomNumber = @json($currentRoomNumber);
+            var submitBtn = document.querySelector('form button[type="submit"]');
+            var roomBox = document.getElementById('room-reallocation-box');
+            var roomSelect = document.getElementById('new_room_id');
+            var roomNote = document.getElementById('room-reallocation-note');
 
             if (now > deadline) {
                 document.addEventListener('DOMContentLoaded', function () {
@@ -157,57 +180,125 @@
                         return;
                     }
 
-                    // Fetch availability dan estimasi harga
+                    // Fetch availability (kecualikan booking ini sendiri) dan estimasi harga.
                     var params = new URLSearchParams({
                         room_type_id: {{ $roomType->id }},
                         check_in_date: inDate,
                         check_out_date: outDate,
-                        rooms: {{ $rooms }}
+                        exclude_booking_id: {{ $booking->id }},
+                        include_rooms: 1,
+                        rooms: requiredRooms
                     });
 
-                    fetch('/api/availability?' + params.toString())
+                    fetch('/api/availability?' + params.toString(), { headers: { 'Accept': 'application/json' } })
                         .then(function (r) { return r.json(); })
                         .then(function (data) {
-                            document.getElementById('availability-result').style.display = 'block';
-                            if (data.available > 0) {
-                                document.getElementById('availability-result').innerHTML =
-                                    '<div class="alert alert-info fs-13"><i class="icofont-check-circled me-1"></i>' +
-                                    '<strong>' + data.available + '</strong> kamar tersedia.</div>';
+                            var resultBox = document.getElementById('availability-result');
+                            resultBox.style.display = 'block';
+                            if (Number(data.available) >= requiredRooms) {
+                                if (submitBtn) submitBtn.disabled = false;
+                                var roomsList = Array.isArray(data.rooms) ? data.rooms : [];
+                                var selectableRooms = roomsList.filter(function (rm) { return rm.is_selectable; });
+                                var currentRoomFree = currentRoomId && selectableRooms.some(function (rm) { return Number(rm.id) === Number(currentRoomId); });
 
-                                // Harga nyata dari PricingService (endpoint price-quote).
-                                fetch('/api/price-quote?' + new URLSearchParams({
+                                resultBox.innerHTML =
+                                    '<div class="alert alert-info fs-13"><i class="icofont-check-circled me-1"></i>' +
+                                    '<strong>' + data.available + '</strong> kamar tersedia untuk tanggal baru.</div>';
+
+                                if (roomBox && roomSelect && roomsList.length > 0) {
+                                    roomSelect.innerHTML = '';
+                                    roomsList.forEach(function (rm) {
+                                        var opt = document.createElement('option');
+                                        opt.value = rm.id;
+                                        if (rm.is_selectable) {
+                                            opt.textContent = 'Kamar ' + rm.room_number + ' (Lantai ' + rm.floor + ') — Tersedia';
+                                            if (currentRoomFree && Number(rm.id) === Number(currentRoomId)) {
+                                                opt.selected = true;
+                                            }
+                                        } else {
+                                            opt.disabled = true;
+                                            opt.textContent = 'Kamar ' + rm.room_number + ' — ' + (rm.unavailable_reason || 'Terpakai');
+                                        }
+                                        roomSelect.appendChild(opt);
+                                    });
+                                    if (!currentRoomFree && selectableRooms.length > 0) {
+                                        roomSelect.value = selectableRooms[0].id;
+                                        roomNote.innerHTML = '<span class="text-warning fw-600">Kamar ' + (currentRoomNumber || 'sebelumnya') + ' sudah dipesan pada tanggal baru.</span> Silakan pilih kamar pengganti yang tersedia.';
+                                    } else {
+                                        roomNote.textContent = 'Anda dapat mempertahankan nomor kamar atau memilih unit tersedia lain.';
+                                    }
+                                    roomBox.style.display = 'block';
+                                }
+
+                                // Harga nyata dari PricingService (sertakan add-on & diskon booking agar selaras dengan server).
+                                var quoteParams = new URLSearchParams({
                                     room_type_id: {{ $roomType->id }},
                                     check_in_date: inDate,
                                     check_out_date: outDate,
-                                    rooms: {{ $rooms }}
-                                }).toString())
+                                    rooms: requiredRooms,
+                                    adults: {{ $booking->adults }}
+                                });
+                                @foreach ($booking->addons as $ba)
+                                    quoteParams.set('addons[{{ $ba->addon_id }}]', '{{ $ba->quantity }}');
+                                @endforeach
+
+                                fetch('/api/price-quote?' + quoteParams.toString(), { headers: { 'Accept': 'application/json' } })
                                     .then(function (r) { return r.json(); })
                                     .then(function (quote) {
-                                        var diffTotal = quote.total - {{ (float) $booking->total_amount }};
+                                        var taxRate = {{ ((float) config('booking.tax_rate') + (float) config('booking.service_charge_rate')) / 100 }};
+                                        var discountAmt = {{ (float) $booking->discount_amount }};
+                                        var preTax = Math.max(0, Number(quote.subtotal || 0) + Number(quote.addon_total || 0) - discountAmt);
+                                        var estTotal = Math.round(preTax + preTax * taxRate);
+                                        var diffTotal = estTotal - {{ (float) $booking->total_amount }};
+                                        var alreadyPaid = {{ (float) ($totalPaid ?? 0) }};
+                                        var balanceAfter = estTotal - alreadyPaid;
 
                                         document.getElementById('new-total').textContent =
-                                            'Rp ' + Math.round(quote.total).toLocaleString('id-ID');
+                                            'Rp ' + Math.round(estTotal).toLocaleString('id-ID');
                                         document.getElementById('price-diff').textContent =
                                             (diffTotal > 0 ? '+' : '') + 'Rp ' + Math.round(diffTotal).toLocaleString('id-ID');
+
+                                        var remLabel = document.getElementById('remaining-label');
+                                        var remVal = document.getElementById('new-remaining');
+                                        if (balanceAfter > 0) {
+                                            remLabel.textContent = 'Sisa tagihan baru (dibayar saat check-in)';
+                                            remVal.className = 'fw-bold text-danger';
+                                            remVal.textContent = 'Rp ' + Math.round(balanceAfter).toLocaleString('id-ID');
+                                        } else if (balanceAfter < 0) {
+                                            remLabel.textContent = 'Kelebihan bayar (dapat diajukan refund)';
+                                            remVal.className = 'fw-bold text-success';
+                                            remVal.textContent = 'Rp ' + Math.abs(Math.round(balanceAfter)).toLocaleString('id-ID');
+                                        } else {
+                                            remLabel.textContent = 'Status pelunasan';
+                                            remVal.className = 'fw-bold text-success';
+                                            remVal.textContent = 'Lunas (Rp 0)';
+                                        }
                                     })
                                     .catch(function () {
                                         document.getElementById('new-total').textContent = '—';
                                         document.getElementById('price-diff').textContent = '—';
+                                        document.getElementById('new-remaining').textContent = '—';
                                     });
                             } else {
-                                document.getElementById('availability-result').innerHTML =
+                                if (submitBtn) submitBtn.disabled = true;
+                                if (roomBox) roomBox.style.display = 'none';
+                                resultBox.innerHTML =
                                     '<div class="alert alert-danger fs-13"><i class="icofont-close-circle me-1"></i>' +
-                                    'Tidak ada kamar tersedia untuk periode tersebut.</div>';
+                                    'Semua kamar tipe ini sudah dipesan pada periode tersebut. Tanggal &amp; ruangan tersebut tidak dapat dipakai.</div>';
+                                document.getElementById('new-total').textContent = '—';
+                                document.getElementById('price-diff').textContent = '—';
+                                document.getElementById('new-remaining').textContent = '—';
                             }
                         })
                         .catch(function () {
-                            document.getElementById('availability-result').style.display = 'block';
-                            document.getElementById('availability-result').innerHTML =
+                            if (submitBtn) submitBtn.disabled = false;
+                            var resultBox = document.getElementById('availability-result');
+                            resultBox.style.display = 'block';
+                            resultBox.innerHTML =
                                 '<div class="alert alert-warning fs-13">Gagal memeriksa ketersediaan.</div>';
                         });
                 });
             });
         })();
     </script>
-@endonce
-@endsection
+@endpush

@@ -31,7 +31,7 @@
         <table>
             <tr>
                 <td>
-                    <p class="brand">Hotel Nusantara</p>
+                    <p class="brand">The Manuk</p>
                     <span class="muted">Laporan Pendapatan &amp; Okupansi</span>
                 </td>
                 <td class="right">
@@ -43,7 +43,7 @@
         </table>
     </div>
 
-    <h3>Ringkasan</h3>
+    <h3>Ringkasan Kinerja Bisnis</h3>
     <table class="summary">
         <tr>
             <td class="label">Total Pendapatan</td>
@@ -52,16 +52,34 @@
             <td class="value">{{ $report['summary']['bookings'] }}</td>
         </tr>
         <tr>
+            <td class="label">ADR (Rata-rata Tarif/Malam)</td>
+            <td class="value">Rp {{ number_format($report['summary']['adr'] ?? 0, 0, ',', '.') }}</td>
+            <td class="label">RevPAR (Per Unit Tersedia)</td>
+            <td class="value">Rp {{ number_format($report['summary']['revpar'] ?? 0, 0, ',', '.') }}</td>
+        </tr>
+        <tr>
             <td class="label">Okupansi Rata-rata</td>
             <td class="value">{{ number_format($report['summary']['occupancy'], 2, ',', '.') }}%</td>
             <td class="label">Rata-rata Menginap</td>
             <td class="value">{{ number_format($report['summary']['avg_nights'], 1, ',', '.') }} malam</td>
         </tr>
         <tr>
-            <td class="label">Kamar-malam Terjual</td>
-            <td class="value">{{ $report['occupancy']['sold_nights'] }}</td>
-            <td class="label">Kamar-malam Tersedia</td>
-            <td class="value">{{ $report['occupancy']['available_nights'] }}</td>
+            <td class="label">Sewa Kamar / Add-on</td>
+            <td class="value">Rp {{ number_format($report['summary']['room_revenue'] ?? 0, 0, ',', '.') }} / Rp {{ number_format($report['summary']['addon_revenue'] ?? 0, 0, ',', '.') }}</td>
+            <td class="label">Online / Walk-in</td>
+            <td class="value">{{ $report['insights']['channels']['online']['count'] ?? 0 }} / {{ $report['insights']['channels']['walk_in']['count'] ?? 0 }} transaksi</td>
+        </tr>
+        <tr>
+            <td class="label">Kamar-malam Terjual / Tersedia</td>
+            <td class="value">{{ $report['occupancy']['sold_nights'] }} / {{ $report['occupancy']['available_nights'] }}</td>
+            <td class="label">Tingkat Pembatalan</td>
+            <td class="value">{{ $report['insights']['cancellations']['rate_pct'] ?? 0 }}% ({{ $report['insights']['cancellations']['count'] ?? 0 }} batal)</td>
+        </tr>
+        <tr>
+            <td class="label">Pengembalian Dana Selesai ({{ $report['summary']['refund_completed_count'] ?? 0 }}x)</td>
+            <td class="value">Rp {{ number_format($report['summary']['refund_completed_total'] ?? 0, 0, ',', '.') }}</td>
+            <td class="label">Menunggu Transfer Refund</td>
+            <td class="value">Rp {{ number_format($report['summary']['refund_pending_total'] ?? 0, 0, ',', '.') }}</td>
         </tr>
     </table>
 
@@ -95,7 +113,9 @@
             <tr>
                 <th>Tipe Kamar</th>
                 <th class="right">Pendapatan (Rp)</th>
+                <th class="right">ADR (Rp)</th>
                 <th class="right">Kamar-malam</th>
+                <th class="right">Kontribusi</th>
                 <th class="right">Reservasi</th>
             </tr>
         </thead>
@@ -104,12 +124,14 @@
                 <tr>
                     <td>{{ $row['room_type'] }}</td>
                     <td class="right">{{ number_format($row['revenue'], 0, ',', '.') }}</td>
+                    <td class="right">{{ number_format($row['adr'] ?? 0, 0, ',', '.') }}</td>
                     <td class="right">{{ $row['room_nights'] }}</td>
+                    <td class="right">{{ $row['share_pct'] ?? 0 }}%</td>
                     <td class="right">{{ $row['bookings'] }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="4" class="muted">Belum ada pendapatan pada rentang ini.</td>
+                    <td colspan="6" class="muted">Belum ada pendapatan pada rentang ini.</td>
                 </tr>
             @endforelse
         </tbody>
@@ -122,7 +144,7 @@
     </div>
 
     <div class="footer">
-        Dicetak {{ now()->translatedFormat('d F Y H:i') }} WIB &middot; Hotel Nusantara
+        Dicetak {{ now()->translatedFormat('d F Y H:i') }} WIB &middot; The Manuk
     </div>
 </div>
 </body>

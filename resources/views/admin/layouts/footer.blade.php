@@ -3,7 +3,7 @@
         <div class="row">
             <div class="col-xl-8">
                 <p class="footer-text">
-                    <span class="copy-text">&copy; {{ date('Y') }} Hotel Nusantara — Panel Operasional.</span>
+                    <span class="copy-text">&copy; {{ date('Y') }} The Manuk — Panel Operasional.</span>
                     Check-in 14.00 · Check-out 12.00 (WIB)
                 </p>
             </div>

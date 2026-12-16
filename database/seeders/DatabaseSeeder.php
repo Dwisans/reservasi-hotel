@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             AddonSeeder::class,
             SeasonalPriceSeeder::class,
             VoucherSeeder::class,
+            ReviewSeeder::class,
         ]);
     }
 }

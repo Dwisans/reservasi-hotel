@@ -54,7 +54,13 @@ class BookingController extends Controller
                 ->with('error', 'Tanggal menginap tidak valid. Pilih tanggal check-in dan check-out yang benar.');
         }
 
-        $availableUnits = $availability->checkAvailability($roomType->id, $checkIn, $checkOut);
+        $allRoomsStatus = $availability->getRoomsWithAvailabilityStatus($roomType->id, $checkIn, $checkOut);
+        $availableRooms = $allRoomsStatus->where('is_selectable', true)->values();
+
+        $availableUnits = min(
+            $availableRooms->count(),
+            $availability->checkAvailability($roomType->id, $checkIn, $checkOut)
+        );
 
         if ($availableUnits < $rooms) {
             return redirect()
@@ -91,11 +97,32 @@ class BookingController extends Controller
             'payment_scheme' => $scheme,
         ]);
 
+        $requestedRoomIds = array_values(array_unique(array_filter(array_map(
+            'intval',
+            (array) old('room_ids', $request->input('room_ids', []))
+        ))));
+        $validRoomIds = $availableRooms->pluck('id')->all();
+        $selectedRoomIds = array_values(array_intersect($requestedRoomIds, $validRoomIds));
+
+        if (count($selectedRoomIds) < $rooms) {
+            foreach ($validRoomIds as $candidateId) {
+                if (! in_array($candidateId, $selectedRoomIds, true)) {
+                    $selectedRoomIds[] = $candidateId;
+                }
+                if (count($selectedRoomIds) >= $rooms) {
+                    break;
+                }
+            }
+        }
+        $selectedRoomIds = array_slice($selectedRoomIds, 0, $rooms);
+
         return view('landing.booking.checkout', [
             'booking' => $booking,
             'roomType' => $roomType,
             'priceBreakdown' => $priceBreakdown,
             'availableUnits' => $availableUnits,
+            'availableRooms' => $allRoomsStatus,
+            'selectedRoomIds' => $selectedRoomIds,
             'addons' => Addon::where('is_active', true)->orderBy('name')->get(),
             'filters' => [
                 'check_in_date' => $checkIn,
@@ -128,8 +155,13 @@ class BookingController extends Controller
             // Race condition: kamar terambil request lain (PRD-Frontend §4.4 state).
             return back()->withInput()->with('error', 'Kamar baru saja dipesan, silakan pilih ulang.');
         } catch (InvalidArgumentException $e) {
-            // Voucher/add-on tidak valid.
-            return back()->withInput()->withErrors(['voucher_code' => $e->getMessage()]);
+            // Voucher/add-on/kamar tidak valid.
+            $field = str_contains(strtolower($e->getMessage()), 'voucher') ? 'voucher_code' : 'room_ids';
+
+            return back()
+                ->withInput()
+                ->with('error', $e->getMessage())
+                ->withErrors([$field => $e->getMessage()]);
         }
 
         // Bersihkan pilihan session setelah booking tersimpan.

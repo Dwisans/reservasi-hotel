@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\Amenity;
+use App\Models\Room;
 use App\Models\RoomType;
 use App\Services\AvailabilityService;
 use App\Services\PricingService;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * Katalog & detail tipe kamar (publik, tanpa login).
@@ -37,36 +39,75 @@ class RoomController extends Controller
             'sort' => ['nullable', 'in:price_asc,price_desc,recommended'],
         ]);
 
-        $roomTypes = RoomType::query()
-            ->with(['amenities', 'images'])
-            ->where('is_active', true)
-            ->when($filters['price_min'] ?? null, fn ($query, $min) => $query->where('base_price', '>=', $min))
-            ->when($filters['price_max'] ?? null, fn ($query, $max) => $query->where('base_price', '<=', $max))
-            ->when($filters['capacity'] ?? null, fn ($query, $cap) => $query->where('capacity', '>=', $cap))
-            ->when($filters['amenities'] ?? null, fn ($query, $ids) => $query->whereHas(
-                'amenities',
-                fn ($amenity) => $amenity->whereIn('amenities.id', $ids)
-            ))
-            ->when(
-                ($filters['sort'] ?? null) === 'price_desc',
-                fn ($query) => $query->orderByDesc('base_price'),
-                fn ($query) => $query->orderBy('base_price')
-            )
-            ->paginate(12)
-            ->withQueryString();
-
-        // Tanpa tanggal, katalog tetap tampil (harga "mulai dari").
         $hasDates = isset($filters['check_in_date'], $filters['check_out_date']);
+        $rooms = max(1, (int) ($filters['rooms'] ?? 1));
+        $adultPerRoom = isset($filters['adults'])
+            ? (int) ceil((int) $filters['adults'] / $rooms)
+            : 0;
+        $requiredCapacity = max((int) ($filters['capacity'] ?? 0), $adultPerRoom);
+        $hasPriceMin = isset($filters['price_min']) && $filters['price_min'] !== '';
+        $hasPriceMax = isset($filters['price_max']) && $filters['price_max'] !== '';
+        $priceMin = $hasPriceMin ? (float) $filters['price_min'] : null;
+        $priceMax = $hasPriceMax ? (float) $filters['price_max'] : null;
+        $sort = $filters['sort'] ?? 'recommended';
 
-        if ($hasDates) {
-            $rooms = max(1, (int) ($filters['rooms'] ?? 1));
+        $baseQuery = RoomType::query()
+            ->with(['amenities', 'images', 'seasonalPrices'])
+            ->withCount('rooms as total_units')
+            ->where('is_active', true)
+            ->when($requiredCapacity > 0, fn ($query) => $query->where('capacity', '>=', $requiredCapacity))
+            ->when(! empty($filters['amenities']), function ($query) use ($filters) {
+                // Wajib memenuhi SEMUA fasilitas yang dipilih (logika AND).
+                foreach ($filters['amenities'] as $amenityId) {
+                    $query->whereHas(
+                        'amenities',
+                        fn ($amenity) => $amenity->where('amenities.id', (int) $amenityId)
+                    );
+                }
+            });
 
-            $roomTypes->getCollection()->transform(function (RoomType $roomType) use ($filters, $rooms, $availability, $pricing) {
-                $roomType->available_units = $availability->checkAvailability(
-                    $roomType->id,
-                    $filters['check_in_date'],
-                    $filters['check_out_date']
-                );
+        if (! $hasDates) {
+            $today = now()->toDateString();
+            $tomorrow = now()->addDay()->toDateString();
+
+            $roomTypes = $baseQuery
+                ->when($hasPriceMin, fn ($query) => $query->where('base_price', '>=', $priceMin))
+                ->when($hasPriceMax, fn ($query) => $query->where('base_price', '<=', $priceMax))
+                ->when(
+                    $sort === 'price_desc',
+                    fn ($query) => $query->orderByDesc('base_price'),
+                    fn ($query) => $query->orderBy('base_price')
+                )
+                ->paginate(12)
+                ->withQueryString();
+
+            $statusesByType = $availability->getRoomsWithAvailabilityStatusByTypes(
+                $roomTypes->getCollection()->pluck('id')->all(),
+                $today,
+                $tomorrow
+            );
+
+            $roomTypes->getCollection()->each(function (RoomType $roomType) use ($statusesByType) {
+                $roomType->available_units = $statusesByType
+                    ->get($roomType->id, collect())
+                    ->where('is_selectable', true)
+                    ->count();
+            });
+        } else {
+            $perPage = 12;
+            $page = max(1, (int) $request->integer('page', 1));
+
+            $matchedTypes = $baseQuery->get();
+            $statusesByType = $availability->getRoomsWithAvailabilityStatusByTypes(
+                $matchedTypes->pluck('id')->all(),
+                $filters['check_in_date'],
+                $filters['check_out_date']
+            );
+
+            $matched = $matchedTypes->map(function (RoomType $roomType) use ($filters, $rooms, $statusesByType, $pricing) {
+                $roomsStatus = $statusesByType->get($roomType->id, collect());
+                $selectable = $roomsStatus->where('is_selectable', true)->values();
+                $roomType->available_units = $selectable->count();
 
                 // Rincian per malam dipakai kartu kamar (PRD-Frontend §4.2).
                 $roomType->rate_breakdown = $pricing->getDailyRateBreakdown(
@@ -75,22 +116,48 @@ class RoomController extends Controller
                     $filters['check_out_date']
                 );
 
-                $roomType->total_price = array_sum(array_column($roomType->rate_breakdown, 'price')) * $rooms;
+                $nightsCount = max(1, count($roomType->rate_breakdown));
+                $singleRoomTotal = array_sum(array_column($roomType->rate_breakdown, 'price'));
+                $roomType->total_price = $singleRoomTotal * $rooms;
+                $roomType->effective_nightly_price = $singleRoomTotal / $nightsCount;
 
                 // Nomor & lantai unit fisik yang masih kosong, agar katalog
                 // menampilkan data yang sama dengan tape chart.
-                $roomType->available_rooms = $availability
-                    ->getAvailablePhysicalRooms($roomType->id, $filters['check_in_date'], $filters['check_out_date'])
+                $roomType->available_rooms = $selectable
                     ->take($roomType->available_units)
                     ->map(fn ($room) => [
-                        'floor' => (int) $room->floor,
-                        'room_number' => $room->room_number,
+                        'floor' => (int) $room['floor'],
+                        'room_number' => $room['room_number'],
                     ])
                     ->values()
                     ->all();
 
                 return $roomType;
+            })->filter(function (RoomType $roomType) use ($rooms, $hasPriceMin, $priceMin, $hasPriceMax, $priceMax) {
+                if ((int) $roomType->available_units < $rooms) {
+                    return false;
+                }
+                if ($hasPriceMin && $roomType->effective_nightly_price < $priceMin) {
+                    return false;
+                }
+                if ($hasPriceMax && $roomType->effective_nightly_price > $priceMax) {
+                    return false;
+                }
+
+                return true;
             });
+
+            $sorted = $sort === 'price_desc'
+                ? $matched->sortByDesc('effective_nightly_price')->values()
+                : $matched->sortBy('effective_nightly_price')->values();
+
+            $roomTypes = (new LengthAwarePaginator(
+                $sorted->forPage($page, $perPage)->values(),
+                $sorted->count(),
+                $perPage,
+                $page,
+                ['path' => $request->url()]
+            ))->withQueryString();
         }
 
         return view('landing.rooms.index', [
@@ -129,32 +196,39 @@ class RoomController extends Controller
             ? $pricing->getDailyRateBreakdown($roomType, $filters['check_in_date'], $filters['check_out_date'])
             : [];
 
-        // Sisa kuota ditampilkan di panel pemesanan (PRD-Frontend §4.3).
-        $availableUnits = $hasDates
-            ? $availability->checkAvailability(
+        $roomsStatus = $hasDates
+            ? $availability->getRoomsWithAvailabilityStatus(
                 $roomType->id,
                 $filters['check_in_date'],
                 $filters['check_out_date']
             )
+            : collect();
+
+        $availableUnits = $hasDates
+            ? min(
+                $roomsStatus->where('is_selectable', true)->count(),
+                $availability->checkAvailability($roomType->id, $filters['check_in_date'], $filters['check_out_date'])
+            )
             : null;
 
-        // Unit fisik yang masih kosong (lantai + nomor) agar selaras tape chart.
+        // Tampilkan seluruh unit kamar pada kategori agar total tetap utuh (mis. n/4),
+        // dengan penanda unit yang terpakai / perbaikan agar tidak bisa dipilih.
         $availableRooms = $hasDates
-            ? $availability
-                ->getAvailablePhysicalRooms($roomType->id, $filters['check_in_date'], $filters['check_out_date'])
-                ->take((int) $availableUnits)
-                ->map(fn ($room) => [
-                    'floor' => (int) $room->floor,
-                    'room_number' => $room->room_number,
-                ])
-                ->values()
-                ->all()
+            ? $roomsStatus->values()->all()
             : [];
+
+        $totalUnits = $roomType->rooms()->count();
+        $todayAvailableUnits = $availability
+            ->getRoomsWithAvailabilityStatus($roomType->id, now()->toDateString(), now()->addDay()->toDateString())
+            ->where('is_selectable', true)
+            ->count();
 
         return view('landing.rooms.show', [
             'roomType' => $roomType,
             'rateBreakdown' => $rateBreakdown,
             'availableUnits' => $availableUnits,
+            'totalUnits' => $totalUnits,
+            'todayAvailableUnits' => $todayAvailableUnits,
             'availableRooms' => $availableRooms,
             'rooms' => $rooms,
             'filters' => $filters,

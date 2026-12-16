@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Pesanan Diterima — Hotel Nusantara')
+@section('title', 'Pesanan Diterima — The Manuk')
 
 @section('content')
     @php
@@ -64,7 +64,7 @@
 
                             <p class="fs-14 text-muted">
                                 @if ($isConfirmed)
-                                    E-Voucher dan invoice akan dikirim ke email
+                                    Invoice resmi telah dikirim ke email
                                     <strong>{{ $booking->customer_email }}</strong> serta WhatsApp
                                     <strong>{{ $booking->customer_phone }}</strong>.
                                 @else
@@ -73,9 +73,9 @@
                             </p>
 
                             <div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
-                                @if (Route::has('my.bookings.voucher'))
-                                    <a href="{{ route('my.bookings.voucher', $booking->booking_code) }}"
-                                        class="btn-main fx-slide"><span>Unduh E-Voucher</span></a>
+                                @if ($isConfirmed && Route::has('my.bookings.invoice'))
+                                    <a href="{{ route('my.bookings.invoice', $booking->booking_code) }}"
+                                        class="btn-main fx-slide"><span>Unduh Invoice</span></a>
                                 @endif
 
                                 @if (Route::has('my.bookings.show'))

@@ -18,6 +18,7 @@ use App\Http\Controllers\Public\AuthController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\RoomController;
 use App\Http\Controllers\Staff\AdminController;
+use App\Http\Controllers\Staff\CancellationController;
 use App\Http\Controllers\Staff\FrontDeskController;
 use App\Http\Controllers\Staff\HousekeepingController;
 use App\Http\Controllers\Staff\PaymentVerificationController;
@@ -31,6 +32,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::post('/reviews', [HomeController::class, 'storeReview'])
+    ->middleware('throttle:20,1')
+    ->name('reviews.store');
 Route::get('/rooms', [RoomController::class, 'index'])->name('rooms.index');
 Route::get('/rooms/{roomType:slug}', [RoomController::class, 'show'])->name('rooms.show');
 
@@ -66,8 +70,8 @@ Route::middleware('auth')->group(function () {    Route::get('/booking/checkout'
     Route::get('/my/bookings/{code}/reschedule', [CustomerBookingController::class, 'rescheduleForm'])->name('my.bookings.reschedule.edit');
     Route::post('/my/bookings/{code}/reschedule', [CustomerBookingController::class, 'reschedule'])->name('my.bookings.reschedule.store');
     Route::post('/my/bookings/{code}/cancel', [CustomerBookingController::class, 'cancel'])->name('my.bookings.cancel');
+    Route::post('/my/bookings/{code}/refund', [CustomerBookingController::class, 'requestRefund'])->name('my.bookings.refund');
     Route::post('/my/bookings/{code}/review', [ReviewController::class, 'store'])->name('my.bookings.review');
-    Route::get('/my/bookings/{code}/voucher', [CustomerBookingController::class, 'voucher'])->name('my.bookings.voucher');
     Route::get('/my/bookings/{code}/invoice', [CustomerBookingController::class, 'invoice'])->name('my.bookings.invoice');
 
     // Profil tamu (route #26–#28).
@@ -88,13 +92,21 @@ Route::middleware(['auth', 'role:admin|receptionist'])->prefix('receptionist')->
     Route::get('/front-desk', [FrontDeskController::class, 'index'])->name('staff.front-desk.index');
     Route::post('/front-desk/{code}/check-in', [FrontDeskController::class, 'checkIn'])->name('staff.front-desk.check-in');
     Route::post('/front-desk/{code}/check-out', [FrontDeskController::class, 'checkOut'])->name('staff.front-desk.check-out');
+    Route::get('/cancellations', [CancellationController::class, 'index'])->name('staff.cancellations.index');
+    Route::post('/cancellations/{code}/approve', [CancellationController::class, 'approve'])->name('staff.cancellations.approve');
+    Route::post('/cancellations/{code}/reject', [CancellationController::class, 'reject'])->name('staff.cancellations.reject');
+    Route::post('/cancellations/{cancellation}/refund', [CancellationController::class, 'completeRefund'])->name('staff.cancellations.refund');
     Route::get('/payments', [PaymentVerificationController::class, 'index'])->name('staff.payments.index');
     Route::get('/payments/{payment}/proof', [PaymentVerificationController::class, 'proof'])->name('staff.payments.proof');
     Route::post('/payments/{payment}/verify', [PaymentVerificationController::class, 'verify'])->name('staff.payments.verify');
+    Route::post('/payments/{payment}/sync', [PaymentVerificationController::class, 'sync'])->name('staff.payments.sync');
+});
+
+Route::middleware(['auth', 'role:admin|housekeeping|receptionist'])->prefix('housekeeping')->group(function () {
+    Route::get('/rooms', [HousekeepingController::class, 'index'])->name('staff.housekeeping.index');
 });
 
 Route::middleware(['auth', 'role:admin|housekeeping'])->prefix('housekeeping')->group(function () {
-    Route::get('/rooms', [HousekeepingController::class, 'index'])->name('staff.housekeeping.index');
     Route::patch('/rooms/{room}/status', [HousekeepingController::class, 'updateStatus'])->name('staff.housekeeping.status');
 });
 

@@ -16,6 +16,9 @@ class CancellationRequest extends FormRequest
     {
         return [
             'reason' => ['required', 'string', 'max:500'],
+            'refund_bank' => ['nullable', 'string', 'max:60'],
+            'refund_account_number' => ['nullable', 'string', 'max:60'],
+            'refund_account_name' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

@@ -19,6 +19,8 @@ class CheckInRequest extends FormRequest
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'identity_type' => ['nullable', 'in:ktp,passport'],
             'identity_number' => ['nullable', 'string', 'max:50'],
+            'settle_remaining' => ['nullable', 'boolean'],
+            'payment_method' => ['nullable', 'in:cash,edc,transfer'],
         ];
     }
 }

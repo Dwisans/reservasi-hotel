@@ -27,18 +27,27 @@ class FrontDeskController extends Controller
         $date = $request->filled('date')
             ? Carbon::parse((string) $request->input('date'))->startOfDay()
             : Carbon::today();
+        $tabInput = $request->input('tab');
+        $tab = in_array($tabInput, ['checkin', 'checkout', 'reservations'], true) ? $tabInput : 'checkin';
 
-        $tab = $request->input('tab') === 'checkout' ? 'checkout' : 'checkin';
-
-        $checkIns = Booking::with(['details.roomType', 'payments'])
+        // Tab Check-in Hari Ini hanya menampilkan kedatangan pada tanggal hari ini (atau tanggal terpilih bila disetel).
+        $checkIns = Booking::with(['details.roomType', 'details.room', 'payments'])
             ->where('status', Booking::STATUS_CONFIRMED)
             ->whereDate('check_in_date', $date->toDateString())
             ->orderBy('customer_name')
             ->get();
 
-        $checkOuts = Booking::with(['details.room', 'extraCharges', 'payments'])
+        // Tab Semua Reservasi menampilkan seluruh reservasi terkonfirmasi (termasuk yang belum hari H).
+        $allReservations = Booking::with(['details.roomType', 'details.room', 'payments'])
+            ->where('status', Booking::STATUS_CONFIRMED)
+            ->orderBy('check_in_date')
+            ->orderBy('customer_name')
+            ->get();
+
+        // Tampilkan seluruh tamu berstatus checked_in agar early check-out maupun terlambat tetap bisa diproses.
+        $checkOuts = Booking::with(['details.room', 'details.roomType', 'extraCharges', 'payments'])
             ->where('status', Booking::STATUS_CHECKED_IN)
-            ->whereDate('check_out_date', $date->toDateString())
+            ->orderBy('check_out_date')
             ->orderBy('customer_name')
             ->get();
 
@@ -47,10 +56,24 @@ class FrontDeskController extends Controller
             ->orderBy('room_number')
             ->get();
 
+        $unreadyRoomsCount = Room::whereIn('status', [
+            Room::STATUS_DIRTY,
+            Room::STATUS_CLEANING,
+            Room::STATUS_MAINTENANCE,
+        ])->count();
+
+        $maintenanceRooms = Room::with('roomType')
+            ->where('status', Room::STATUS_MAINTENANCE)
+            ->orderBy('room_number')
+            ->get();
+
         return view('admin.receptionist.front-desk', [
             'checkIns' => $checkIns,
+            'allReservations' => $allReservations,
             'checkOuts' => $checkOuts,
             'availableRooms' => $availableRooms,
+            'unreadyRoomsCount' => $unreadyRoomsCount,
+            'maintenanceRooms' => $maintenanceRooms,
             'tab' => $tab,
             'date' => $date,
         ]);
@@ -62,7 +85,12 @@ class FrontDeskController extends Controller
         $room = Room::findOrFail($request->integer('room_id'));
 
         try {
-            $this->bookings->checkIn($booking, $room, $request->only(['identity_type', 'identity_number']));
+            $this->bookings->checkIn($booking, $room, $request->only([
+                'identity_type',
+                'identity_number',
+                'settle_remaining',
+                'payment_method',
+            ]));
         } catch (InvalidArgumentException $exception) {
             return back()->with('error', $exception->getMessage());
         }

@@ -199,4 +199,45 @@ class AuthTest extends TestCase
 
         $this->assertTrue(Hash::check('password', $user->refresh()->password));
     }
+
+    public function test_tamu_diarahkan_kembali_ke_halaman_terakhir_setelah_login(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'tamu-kembali@test.id',
+            'password' => 'rahasia123',
+            'role' => User::ROLE_GUEST,
+        ]);
+
+        $lastPage = url('/rooms?rooms=2');
+
+        $this->withHeaders(['Referer' => $lastPage])
+            ->get('/login')
+            ->assertOk();
+
+        $this->post('/login', [
+            'email' => 'tamu-kembali@test.id',
+            'password' => 'rahasia123',
+        ])->assertRedirect($lastPage);
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_staf_tidak_melihat_menu_reservasi_saya_di_navbar(): void
+    {
+        foreach ([User::ROLE_ADMIN, User::ROLE_RECEPTIONIST, User::ROLE_HOUSEKEEPING] as $role) {
+            $staff = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($staff)
+                ->get('/')
+                ->assertOk()
+                ->assertDontSee('Reservasi Saya')
+                ->assertSee('Panel Staf');
+        }
+
+        $guest = User::factory()->create(['role' => User::ROLE_GUEST]);
+        $this->actingAs($guest)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Reservasi Saya');
+    }
 }

@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Pengguna & Role — Hotel Nusantara')
+@section('title', 'Pengguna & Role — The Manuk')
 
 @section('content')
     @php
@@ -40,9 +40,9 @@
                 <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Pengguna</h6>
                     <form action="{{ route('admin.users.index') }}" method="GET" class="d-flex flex-wrap gap-2">
-                        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control form-control-sm"
-                            placeholder="Cari nama atau email" style="min-width:200px">
-                        <select name="role" class="form-select form-select-sm" style="min-width:150px">
+                        <input type="search" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control form-control-sm w-auto flex-grow-1"
+                            placeholder="Cari nama atau email">
+                        <select name="role" class="form-select form-select-sm w-auto flex-grow-1">
                             <option value="">Semua role</option>
                             @foreach ($roles as $role)
                                 <option value="{{ $role }}" @selected(($filters['role'] ?? '') === $role)>

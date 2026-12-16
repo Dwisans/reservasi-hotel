@@ -24,7 +24,7 @@
             confirmButtonColor: form.dataset.confirmDanger === '0' ? '#068DA0' : '#dc3545',
             cancelButtonColor: '#6c757d',
         }).then(function (result) {
-            if (result.isConfirmed) {
+            if (result && (result.isConfirmed || result.value === true)) {
                 form.dataset.confirmed = '1';
                 form.submit();
             }

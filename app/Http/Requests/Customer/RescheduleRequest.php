@@ -20,6 +20,7 @@ class RescheduleRequest extends FormRequest
         return [
             'new_check_in_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'new_check_out_date' => ['required', 'date_format:Y-m-d', 'after:new_check_in_date'],
+            'new_room_id' => ['nullable', 'integer', 'exists:rooms,id'],
         ];
     }
 }

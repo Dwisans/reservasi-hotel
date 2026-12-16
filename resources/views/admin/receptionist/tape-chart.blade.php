@@ -1,6 +1,6 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Tape Chart — Hotel Nusantara')
+@section('title', 'Tape Chart — The Manuk')
 
 @section('content')
     @php
@@ -36,6 +36,9 @@
                         <a href="{{ route('staff.tape-chart') }}" class="btn btn-light">Hari Ini</a>
                         <a href="{{ route('staff.tape-chart', ['start_date' => $next]) }}" class="btn btn-outline-light text-dark">7 Hari &rarr;</a>
                     </div>
+                    <a href="{{ route('staff.housekeeping.index') }}" class="btn btn-outline-light text-dark btn-sm">
+                        Papan Kamar
+                    </a>
                 </div>
             </div>
         </div>
@@ -77,9 +80,16 @@
                                         <th class="tape-room-col">
                                             <div class="d-flex justify-content-between align-items-center gap-1">
                                                 <span class="fw-bold text-dark">{{ $room->room_number }}</span>
-                                                <span class="fs-8 text-muted">Lt.{{ $room->floor }}</span>
+                                                <x-status-badge :status="$room->status" class="fs-8" />
                                             </div>
-                                            <div class="fs-8 text-muted text-truncate">{{ $room->roomType?->name }}</div>
+                                            <div class="fs-8 text-muted text-truncate">
+                                                {{ $room->roomType?->name }} &middot; Lt.{{ $room->floor }}
+                                            </div>
+                                            @if (filled($room->notes))
+                                                <div class="fs-8 text-danger text-truncate" title="{{ $room->notes }}">
+                                                    Catatan: {{ \Illuminate\Support\Str::limit($room->notes, 20) }}
+                                                </div>
+                                            @endif
                                         </th>
                                         @foreach ($dates as $date)
                                             @php

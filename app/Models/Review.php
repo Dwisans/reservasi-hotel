@@ -8,7 +8,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Ulasan tamu setelah check-out; satu ulasan per booking (unique). */
 class Review extends Model
 {
-    protected $fillable = ['booking_id', 'user_id', 'rating', 'comment', 'is_published'];
+    protected $fillable = [
+        'booking_id',
+        'user_id',
+        'guest_name',
+        'stay_info',
+        'rating',
+        'comment',
+        'is_published',
+    ];
 
     protected function casts(): array
     {

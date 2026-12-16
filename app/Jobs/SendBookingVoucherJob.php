@@ -31,13 +31,13 @@ class SendBookingVoucherJob implements ShouldQueue
 
     public function handle(): void
     {
-        $booking = Booking::with(['details.roomType', 'addons.addon'])->find($this->bookingId);
+        $booking = Booking::with(['details.roomType', 'details.room', 'addons.addon', 'extraCharges', 'payments'])->find($this->bookingId);
 
         if ($booking === null || blank($booking->customer_email)) {
             return;
         }
 
-        // Hanya booking yang sudah dibayar yang mendapat E-Voucher.
+        // Hanya booking yang sudah dibayar yang mendapat invoice konfirmasi.
         if (! in_array($booking->status, [
             Booking::STATUS_CONFIRMED,
             Booking::STATUS_CHECKED_IN,
@@ -46,7 +46,7 @@ class SendBookingVoucherJob implements ShouldQueue
             return;
         }
 
-        $pdf = Pdf::loadView('pdf.voucher', ['booking' => $booking])
+        $pdf = Pdf::loadView('pdf.invoice', ['booking' => $booking])
             ->setPaper('a4')
             ->output();
 
@@ -54,21 +54,21 @@ class SendBookingVoucherJob implements ShouldQueue
 
         Mail::raw(
             "Halo {$booking->customer_name},\n\n"
-            ."Terima kasih telah memesan di Hotel Nusantara.\n"
-            ."E-Voucher untuk booking {$bookingCode} terlampir.\n"
+            ."Terima kasih telah memesan di The Manuk.\n"
+            ."Invoice reservasi {$bookingCode} terlampir pada email ini.\n"
             ."Check-in {$booking->check_in_date->translatedFormat('d F Y')} (14.00), "
             ."check-out {$booking->check_out_date->translatedFormat('d F Y')} (12.00).\n\n"
             ."Sampai jumpa!",
             function (Message $message) use ($booking, $pdf, $bookingCode) {
                 $message->to($booking->customer_email)
-                    ->subject('E-Voucher Booking '.$bookingCode)
-                    ->attachData($pdf, 'voucher-'.$bookingCode.'.pdf', ['mime' => 'application/pdf']);
+                    ->subject('Invoice Reservasi '.$bookingCode)
+                    ->attachData($pdf, 'invoice-'.$bookingCode.'.pdf', ['mime' => 'application/pdf']);
             }
         );
     }
 
     public function failed(Throwable $exception): void
     {
-        Log::error('Gagal mengirim E-Voucher booking #'.$this->bookingId.': '.$exception->getMessage());
+        Log::error('Gagal mengirim invoice booking #'.$this->bookingId.': '.$exception->getMessage());
     }
 }

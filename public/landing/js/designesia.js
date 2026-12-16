@@ -176,32 +176,52 @@
      /* --------------------------------------------------
       * plugin | enquire.js
       * --------------------------------------------------*/
+     var enquireInitialized = false;
+     function resetMobileMenuState() {
+         jQuery('header').removeClass('menu-open').css('height', '');
+         jQuery('#menu-btn').removeClass('menu-open');
+         mobile_menu_show = 0;
+     }
+
      function init_resize() {
-         enquire.register("screen and (min-width: 993px)", {
-             match: function() {
-                 mobile_menu_show = 1;
-             },
-             unmatch: function() {
-                 mobile_menu_show = 0;
-                 jQuery("#menu-btn").show();
-             }
-         });
-         enquire.register("screen and (max-width: 993px)", {
-             match: function() {
-                 $('header').addClass("header-mobile");
-                 var body = jQuery('body');
-                 if (body.hasClass('side-content')) {
-                     body.removeClass('side-layout');
+         if (!enquireInitialized) {
+             enquireInitialized = true;
+             enquire.register("screen and (min-width: 993px)", {
+                 match: function() {
+                     jQuery('header').removeClass('header-mobile');
+                     resetMobileMenuState();
+                 },
+                 unmatch: function() {
+                     resetMobileMenuState();
+                     jQuery("#menu-btn").show();
                  }
-             },
-             unmatch: function() {
-                 $('header').removeClass("header-mobile");
-                 var body = jQuery('body');
-                 if (body.hasClass('side-content')) {
-                     body.addClass('side-layout');
+             });
+             enquire.register("screen and (max-width: 992px)", {
+                 match: function() {
+                     $('header').addClass("header-mobile");
+                     var body = jQuery('body');
+                     if (body.hasClass('side-content')) {
+                         body.removeClass('side-layout');
+                     }
+                 },
+                 unmatch: function() {
+                     $('header').removeClass("header-mobile");
+                     resetMobileMenuState();
+                     var body = jQuery('body');
+                     if (body.hasClass('side-content')) {
+                         body.addClass('side-layout');
+                     }
                  }
-             }
-         });
+             });
+         }
+
+         if (window.matchMedia("(min-width: 993px)").matches) {
+             jQuery('header').removeClass('header-mobile');
+             resetMobileMenuState();
+         } else if (mobile_menu_show === 1) {
+             jQuery('header').css('height', $(window).innerHeight());
+         }
+
          init();
          
          var header = $('header');
@@ -1352,11 +1372,18 @@
                  jQuery(this).addClass("menu-open");
              } else {
                 jQuery('header').removeClass('menu-open');
-                jQuery('header').css('height','auto');
+                jQuery('header').css('height','');
                  mobile_menu_show = 0;
                  jQuery(this).removeClass("menu-open");
              }
-         })
+         });
+
+         // Tutup menu mobile otomatis saat klik link navigasi (#fasilitas, #galeri, dll.)
+         jQuery('#mainmenu a.menu-item').on("click", function() {
+             if (jQuery('header').hasClass('header-mobile') && mobile_menu_show === 1) {
+                 resetMobileMenuState();
+             }
+         });
          jQuery("a.btn").on("click", function(evn) {
              if (this.href.indexOf('#') === -1) {
                  evn.preventDefault();

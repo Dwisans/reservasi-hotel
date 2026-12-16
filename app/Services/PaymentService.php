@@ -71,7 +71,17 @@ class PaymentService
                     'payment_status' => $booking->payment_scheme === Booking::SCHEME_DP
                         ? Booking::PAYMENT_DP_PAID
                         : Booking::PAYMENT_PAID,
+                    'expires_at' => null,
                 ]);
+
+                // Tutup pembayaran pending lain pada booking yang sama agar tidak menggantung di menu pembayaran.
+                $booking->payments()
+                    ->where('id', '!=', $payment->id)
+                    ->where('status', Payment::STATUS_PENDING)
+                    ->update([
+                        'status' => Payment::STATUS_FAILED,
+                        'notes' => 'Digantikan oleh pembayaran manual yang disetujui.',
+                    ]);
 
                 $this->bookings->logStatus($booking, $oldStatus, Booking::STATUS_CONFIRMED, $staffId, 'Pembayaran manual disetujui.');
             } elseif ($decision === 'reject') {
@@ -303,14 +313,26 @@ class PaymentService
         }
 
         $shouldDispatchVoucher = DB::transaction(function () use ($booking, $payload, $transactionId, $paymentStatus, $gatewayStatus) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
             // Cari pembayaran gateway: utamakan yang sudah punya transaction_id sama,
-            // lalu jatuh ke baris pending (transaction_id masih null) bila ada.
+            // lalu cocokkan snap_order_id, lalu jatuh ke baris pending (transaction_id masih null).
             $payment = null;
+            $orderId = (string) ($payload['order_id'] ?? '');
 
             if ($transactionId !== '') {
                 $payment = $booking->payments()
                     ->where('payment_type', Payment::TYPE_GATEWAY)
                     ->where('transaction_id', $transactionId)
+                    ->latest()
+                    ->first();
+            }
+
+            if ($payment === null && $orderId !== '') {
+                $payment = $booking->payments()
+                    ->where('payment_type', Payment::TYPE_GATEWAY)
+                    ->where('snap_order_id', $orderId)
+                    ->whereNull('transaction_id')
                     ->latest()
                     ->first();
             }
@@ -348,8 +370,9 @@ class PaymentService
             if ($payment !== null) {
                 $payment->update($attributes);
             } else {
-                $booking->payments()->create($attributes + [
+                $payment = $booking->payments()->create($attributes + [
                     'payment_type' => Payment::TYPE_GATEWAY,
+                    'snap_order_id' => $orderId !== '' ? $orderId : null,
                 ]);
             }
 
@@ -358,11 +381,21 @@ class PaymentService
                 return false;
             }
 
-            // Booking yang sudah terkonfirmasi/menginap tidak perlu dikonfirmasi ulang.
-            if (in_array($booking->status, [
-                Booking::STATUS_CONFIRMED,
-                Booking::STATUS_CHECKED_IN,
-                Booking::STATUS_CHECKED_OUT,
+            // Pastikan tidak ada pembayaran gateway pending lain yang menggantung pada booking ini.
+            $booking->payments()
+                ->where('id', '!=', $payment->id)
+                ->where('payment_type', Payment::TYPE_GATEWAY)
+                ->where('status', Payment::STATUS_PENDING)
+                ->update([
+                    'status' => Payment::STATUS_FAILED,
+                    'notes' => 'Digantikan oleh transaksi gateway yang berhasil.',
+                ]);
+
+            // Hanya booking yang masih menunggu pembayaran/verifikasi yang boleh dikonfirmasi
+            // (jangan hidupkan ulang booking yang sudah dibatalkan/kedaluwarsa).
+            if (! in_array($booking->status, [
+                Booking::STATUS_PENDING_PAYMENT,
+                Booking::STATUS_WAITING_VERIFICATION,
             ], true)) {
                 return false;
             }
@@ -374,6 +407,7 @@ class PaymentService
                 'payment_status' => $booking->payment_scheme === Booking::SCHEME_DP
                     ? Booking::PAYMENT_DP_PAID
                     : Booking::PAYMENT_PAID,
+                'expires_at' => null,
             ]);
 
             $this->bookings->logStatus(
@@ -398,47 +432,76 @@ class PaymentService
      * (callbacks.finish), sehingga booking terkonfirmasi meskipun webhook
      * dari Midtrans belum sampai (mis. ngrok belum dijalankan).
      */
-    public function checkAndUpdateGatewayStatus(Booking $booking): void
+    public function checkAndUpdateGatewayStatus(Booking $booking): bool
     {
         $serverKey = (string) config('booking.midtrans_server_key');
 
         if ($serverKey === '') {
             Log::warning('Midtrans server key belum dikonfigurasi, verifikasi gateway dilewati.');
-            return;
+
+            return false;
         }
 
         $baseUrl = config('booking.midtrans_is_production')
             ? 'https://api.midtrans.com'
             : 'https://api.sandbox.midtrans.com';
 
-        try {
-            $response = Http::withBasicAuth($serverKey, '')
-                ->acceptJson()
-                ->get($baseUrl.'/v2/'.$booking->booking_code.'/status');
+        $orderIds = $booking->payments()
+            ->where('payment_type', Payment::TYPE_GATEWAY)
+            ->whereNotNull('snap_order_id')
+            ->orderByDesc('id')
+            ->pluck('snap_order_id')
+            ->push($booking->booking_code)
+            ->filter()
+            ->unique()
+            ->values();
 
-            $data = $response->json();
-            $gatewayStatus = (string) ($data['transaction_status'] ?? '');
+        foreach ($orderIds as $orderId) {
+            try {
+                $response = Http::withBasicAuth($serverKey, '')
+                    ->acceptJson()
+                    ->get($baseUrl.'/v2/'.$orderId.'/status');
 
-            Log::info('Midtrans status '.$booking->booking_code.': '.$gatewayStatus);
+                if ($response->status() === 404) {
+                    continue;
+                }
 
-            if (! in_array($gatewayStatus, ['settlement', 'capture'], true)) {
-                return;
+                if ($response->failed()) {
+                    Log::warning('Midtrans Status API gagal untuk '.$orderId.': HTTP '.$response->status());
+
+                    continue;
+                }
+
+                $data = $response->json();
+                $gatewayStatus = (string) ($data['transaction_status'] ?? '');
+
+                Log::info('Midtrans status '.$orderId.': '.$gatewayStatus);
+
+                if (! in_array($gatewayStatus, ['settlement', 'capture', 'deny', 'expire', 'cancel'], true)) {
+                    continue;
+                }
+
+                $this->applyGatewayNotification([
+                    'order_id' => $orderId,
+                    'status_code' => (string) ($data['status_code'] ?? '200'),
+                    'gross_amount' => (string) ($data['gross_amount'] ?? $this->amountDue($booking)),
+                    'transaction_status' => $gatewayStatus,
+                    'transaction_id' => $data['transaction_id'] ?? null,
+                    'payment_type' => $data['payment_type'] ?? '',
+                ]);
+
+                if (in_array($gatewayStatus, ['settlement', 'capture'], true)) {
+                    Log::info('Booking '.$booking->booking_code.' dikonfirmasi via Status API Midtrans ('.$orderId.').');
+
+                    return true;
+                }
+            } catch (\Throwable $e) {
+                // Best-effort: gagal verifikasi tidak boleh mengganggu halaman sukses.
+                Log::warning('Gagal verifikasi gateway '.$orderId.': '.$e->getMessage());
             }
-
-            $this->applyGatewayNotification([
-                'order_id' => $booking->booking_code,
-                'status_code' => (string) ($data['status_code'] ?? '200'),
-                'gross_amount' => (string) ($data['gross_amount'] ?? $this->amountDue($booking)),
-                'transaction_status' => $gatewayStatus,
-                'transaction_id' => $data['transaction_id'] ?? null,
-                'payment_type' => $data['payment_type'] ?? '',
-            ]);
-
-            Log::info('Booking '.$booking->booking_code.' dikonfirmasi via Status API Midtrans.');
-        } catch (\Throwable $e) {
-            // Best-effort: gagal verifikasi tidak boleh mengganggu halaman sukses.
-            Log::warning('Gagal verifikasi gateway '.$booking->booking_code.': '.$e->getMessage());
         }
+
+        return false;
     }
 
     /**

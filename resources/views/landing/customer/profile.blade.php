@@ -1,6 +1,6 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Profil Saya — Hotel Nusantara')
+@section('title', 'Profil Saya — The Manuk')
 
 @section('content')
     <main>

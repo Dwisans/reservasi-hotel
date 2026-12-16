@@ -107,6 +107,12 @@ class RoomTypeController extends Controller
     /** @return array<string, mixed> */
     private function validated(Request $request, ?RoomType $roomType = null): array
     {
+        // Normalisasi slug sebelum validasi agar slug otomatis dari nama juga dicek keunikannya.
+        $rawSlug = trim((string) $request->input('slug', ''));
+        $request->merge([
+            'slug' => Str::slug($rawSlug !== '' ? $rawSlug : (string) $request->input('name', '')),
+        ]);
+
         return $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'slug' => ['nullable', 'string', 'max:100', 'alpha_dash', Rule::unique('room_types', 'slug')->ignore($roomType?->id)],

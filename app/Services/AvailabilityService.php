@@ -28,6 +28,7 @@ class AvailabilityService
         Booking::STATUS_WAITING_VERIFICATION,
         Booking::STATUS_CONFIRMED,
         Booking::STATUS_CHECKED_IN,
+        Booking::STATUS_CANCELLATION_REQUESTED,
     ];
 
     /**
@@ -59,15 +60,128 @@ class AvailabilityService
     public function getAvailablePhysicalRooms(
         int $roomTypeId,
         CarbonInterface|string $checkIn,
-        CarbonInterface|string $checkOut
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
     ): Collection {
+        $includesToday = Carbon::parse($checkIn)->startOfDay()->lte(now()->startOfDay());
+
         return Room::query()
             ->where('room_type_id', $roomTypeId)
             ->where('status', '!=', Room::STATUS_MAINTENANCE) // kamar rusak tidak bisa dipakai
-            ->whereNotIn('id', $this->bookedRoomIds($roomTypeId, $checkIn, $checkOut))
+            ->when($includesToday, fn ($q) => $q->where('status', Room::STATUS_AVAILABLE))
+            ->whereNotIn('id', $this->bookedRoomIds($roomTypeId, $checkIn, $checkOut, $excludeBookingId))
             ->orderBy('floor')
             ->orderBy('room_number')
             ->get();
+    }
+
+    /**
+     * Daftar seluruh kamar fisik pada kategori beserta status bisa dipilih / tidak pada rentang tanggal.
+     * Digunakan oleh UI detail kamar dan checkout agar jumlah kamar kategori tetap utuh (mis. n/4)
+     * namun unit terpakai / maintenance tampil nonaktif.
+     *
+     * @return Collection<int, array{id: int, floor: int, room_number: string, status: string, is_selectable: bool, unavailable_reason: ?string}>
+     */
+    public function getRoomsWithAvailabilityStatus(
+        int $roomTypeId,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
+    ): Collection {
+        return $this->getRoomsWithAvailabilityStatusByTypes(
+            [$roomTypeId],
+            $checkIn,
+            $checkOut,
+            $excludeBookingId
+        )->get($roomTypeId, collect());
+    }
+
+    /**
+     * Versi batch (2 query untuk semua tipe kamar sekaligus) untuk mencegah N+1 query di beranda & katalog.
+     *
+     * @param  array<int, int>  $roomTypeIds
+     * @return Collection<int, Collection<int, array{id: int, floor: int, room_number: string, status: string, is_selectable: bool, unavailable_reason: ?string}>>
+     */
+    public function getRoomsWithAvailabilityStatusByTypes(
+        array $roomTypeIds,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
+    ): Collection {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $roomTypeIds))));
+
+        if ($ids === []) {
+            return collect();
+        }
+
+        $includesToday = Carbon::parse($checkIn)->startOfDay()->lte(now()->startOfDay());
+        $start = Carbon::parse($checkIn)->toDateString();
+        $end = Carbon::parse($checkOut)->toDateString();
+
+        $roomsByType = Room::query()
+            ->whereIn('room_type_id', $ids)
+            ->orderBy('floor')
+            ->orderBy('room_number')
+            ->get()
+            ->groupBy('room_type_id');
+
+        $activeByType = BookingDetail::query()
+            ->join('bookings', 'bookings.id', '=', 'booking_details.booking_id')
+            ->whereIn('booking_details.room_type_id', $ids)
+            ->whereIn('bookings.status', self::ACTIVE_STATUSES)
+            ->whereDate('bookings.check_in_date', '<', $end)
+            ->whereDate('bookings.check_out_date', '>', $start)
+            ->when($excludeBookingId !== null, fn ($query) => $query->where('bookings.id', '!=', $excludeBookingId))
+            ->get(['booking_details.room_type_id', 'booking_details.room_id', 'booking_details.quantity'])
+            ->groupBy('room_type_id');
+
+        $result = collect();
+
+        foreach ($ids as $typeId) {
+            $rooms = $roomsByType->get($typeId, collect());
+            $details = $activeByType->get($typeId, collect());
+
+            $bookedIds = $details->pluck('room_id')->filter()->map(fn ($id) => (int) $id)->all();
+            $totalBookedUnits = (int) $details->sum('quantity');
+            $unallocatedSlots = max(0, $totalBookedUnits - count($bookedIds));
+
+            $mapped = $rooms->map(function (Room $room) use ($includesToday, $bookedIds, &$unallocatedSlots) {
+                $isMaintenance = $room->status === Room::STATUS_MAINTENANCE;
+                $isBooked = in_array((int) $room->id, $bookedIds, true);
+                $isNotReadyToday = $includesToday && $room->status !== Room::STATUS_AVAILABLE;
+
+                $reason = null;
+                $isSelectable = true;
+
+                if ($isMaintenance) {
+                    $isSelectable = false;
+                    $reason = 'Perbaikan';
+                } elseif ($isBooked || ($includesToday && $room->status === Room::STATUS_OCCUPIED)) {
+                    $isSelectable = false;
+                    $reason = 'Terpakai';
+                } elseif ($isNotReadyToday) {
+                    $isSelectable = false;
+                    $reason = 'Dibersihkan';
+                } elseif ($unallocatedSlots > 0) {
+                    $isSelectable = false;
+                    $reason = 'Terpakai';
+                    $unallocatedSlots--;
+                }
+
+                return [
+                    'id' => (int) $room->id,
+                    'floor' => (int) $room->floor,
+                    'room_number' => $room->room_number,
+                    'status' => $room->status,
+                    'is_selectable' => $isSelectable,
+                    'unavailable_reason' => $reason,
+                ];
+            });
+
+            $result->put($typeId, $mapped);
+        }
+
+        return $result;
     }
 
     /**
@@ -116,9 +230,13 @@ class AvailabilityService
     /**
      * @return array<int, int>
      */
-    private function bookedRoomIds(int $roomTypeId, CarbonInterface|string $checkIn, CarbonInterface|string $checkOut): array
-    {
-        return $this->activeDetails($roomTypeId, $checkIn, $checkOut)
+    private function bookedRoomIds(
+        int $roomTypeId,
+        CarbonInterface|string $checkIn,
+        CarbonInterface|string $checkOut,
+        ?int $excludeBookingId = null
+    ): array {
+        return $this->activeDetails($roomTypeId, $checkIn, $checkOut, $excludeBookingId)
             ->whereNotNull('booking_details.room_id')
             ->pluck('booking_details.room_id')
             ->all();

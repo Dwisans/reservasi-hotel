@@ -4,7 +4,9 @@
 
 @section('content')
     @php
-        $isAdmin = auth()->user()?->role === 'admin';
+        $userRole = auth()->user()?->role;
+        $isAdmin = $userRole === 'admin';
+        $canMutate = $canMutate ?? in_array($userRole, ['admin', 'housekeeping'], true);
         $statusLabels = [
             'available' => 'Siap Disewakan',
             'occupied' => 'Sedang Dipakai',
@@ -25,9 +27,9 @@
             'dirty' => [
                 [
                     'status' => 'cleaning',
-                    'label' => 'Mulai Dibersihkan',
+                    'label' => 'Mulai Bersihkan',
                     'desc' => 'Tandai kamar sedang dalam proses pembersihan oleh tim housekeeping.',
-                    'class' => 'btn-primary',
+                    'class' => 'btn-primary fw-medium',
                     'icon' => 'play',
                 ],
             ],
@@ -36,14 +38,14 @@
                     'status' => 'available',
                     'label' => 'Siap Disewakan',
                     'desc' => 'Kamar selesai dibersihkan dan langsung tersedia untuk dipesan tamu.',
-                    'class' => 'btn-success',
+                    'class' => 'btn-success fw-medium',
                     'icon' => 'check-circle',
                 ],
                 [
                     'status' => 'maintenance',
                     'label' => 'Laporkan Kerusakan',
                     'desc' => 'Tandai kamar perlu perbaikan dan sementara ditarik dari katalog.',
-                    'class' => 'btn-outline-danger',
+                    'class' => 'btn-soft-danger fw-medium',
                     'icon' => 'alert-triangle',
                     'note' => true,
                 ],
@@ -53,7 +55,7 @@
                     'status' => 'maintenance',
                     'label' => 'Laporkan Kerusakan',
                     'desc' => 'Laporkan kendala/kerusakan kamar agar segera ditangani teknisi.',
-                    'class' => 'btn-outline-danger',
+                    'class' => 'btn-soft-danger fw-medium',
                     'icon' => 'alert-triangle',
                     'note' => true,
                 ],
@@ -61,9 +63,9 @@
             'maintenance' => [
                 [
                     'status' => 'available',
-                    'label' => 'Selesai Perbaikan (Siap Disewakan)',
+                    'label' => 'Selesai Perbaikan',
                     'desc' => 'Perbaikan selesai dan kamar kembali siap disewakan ke tamu.',
-                    'class' => 'btn-success',
+                    'class' => 'btn-success fw-medium',
                     'icon' => 'check-circle',
                 ],
             ],
@@ -79,19 +81,32 @@
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
                 <div>
                     <h1 class="pg-title">Papan Status Kamar</h1>
-                    <p class="mb-0">Pantau kondisi kamar (Sedang Dipakai, Kotor, Sedang Dibersihkan, Siap Disewakan, Perbaikan) dan perbarui status secara real-time.</p>
+                    <p class="mb-0">
+                        @if ($canMutate)
+                            Pantau kondisi kamar (Sedang Dipakai, Kotor, Sedang Dibersihkan, Siap Disewakan, Perbaikan) dan perbarui status secara real-time.
+                        @else
+                            Pantau status kebersihan dan ketersediaan fisik setiap kamar secara real-time (tampilan lihat saja).
+                        @endif
+                    </p>
                 </div>
-                <span class="badge badge-soft-secondary py-2 px-3 fs-8">
-                    Diperbarui {{ now()->translatedFormat('d M Y H:i') }} WIB
-                </span>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    @if (! $canMutate)
+                        <span class="badge badge-soft-info py-2 px-3 fs-8">
+                            Mode Pantau (Resepsionis)
+                        </span>
+                    @endif
+                    <span class="badge badge-soft-secondary py-2 px-3 fs-8">
+                        Diperbarui {{ now()->translatedFormat('d M Y H:i') }} WIB
+                    </span>
+                </div>
             </div>
         </div>
 
         <div class="hk-pg-body">
             {{-- Ringkasan kedatangan & keberangkatan hari ini --}}
             <div class="row g-3 mb-3">
-                <div class="col-md-6">
-                    <div class="card card-border mb-0">
+                <div class="col-12 col-sm-6">
+                    <div class="card card-border mb-0 h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
                             <div>
                                 <div class="fs-7 text-muted">Check-in Hari Ini</div>
@@ -103,8 +118,8 @@
                         </div>
                     </div>
                 </div>
-                <div class="col-md-6">
-                    <div class="card card-border mb-0">
+                <div class="col-12 col-sm-6">
+                    <div class="card card-border mb-0 h-100">
                         <div class="card-body py-3 d-flex justify-content-between align-items-center">
                             <div>
                                 <div class="fs-7 text-muted">Check-out Hari Ini (Perlu Persiapan Bersih)</div>
@@ -246,51 +261,52 @@
                                             </div>
                                         @endif
 
-                                        @if (filled($room->notes))
-                                            <div class="alert alert-light border py-1 px-2 fs-8 text-muted mb-2">
-                                                <strong>Catatan:</strong> {{ $room->notes }}
+                                        @if ($room->status === 'maintenance' && filled($room->notes))
+                                            <div class="alert alert-light border py-1 px-2 fs-8 text-danger mb-2">
+                                                <strong>Catatan Kerusakan:</strong> {{ $room->notes }}
                                             </div>
                                         @endif
 
                                         {{-- Area Kontrol Ubah Status Kamar --}}
-                                        <div class="mt-auto pt-2 border-top">
-                                            <div class="fs-8 text-muted mb-2 fw-medium">Ubah Status Kamar</div>
-                                            <div class="d-grid gap-2">
-                                                @if ($room->status === 'occupied')
-                                                    <button type="button"
-                                                        class="btn btn-sm btn-outline-primary"
-                                                        data-occupied-info
-                                                        data-room-number="{{ $room->room_number }}"
-                                                        data-room-type="{{ $room->roomType?->name }}"
-                                                        data-occupant="{{ $occupantSummary }}"
-                                                        data-frontdesk-url="{{ $isAdmin ? route('staff.front-desk.index', ['tab' => 'checkout']) : '' }}"
-                                                        data-edit-url="{{ $isAdmin ? route('admin.rooms.edit', $room) : '' }}">
-                                                        <span class="feather-icon me-1"><i data-feather="info" style="width:13px;height:13px;"></i></span>
-                                                        Status Sedang Dipakai
-                                                    </button>
-                                                @else
-                                                    @foreach ($actions[$room->status] ?? [] as $action)
+                                        @if ($canMutate)
+                                            <div class="mt-auto pt-3 border-top">
+                                                <div class="d-grid gap-2">
+                                                    @if ($room->status === 'occupied')
                                                         <button type="button"
-                                                            class="btn btn-sm {{ $action['class'] }}"
-                                                            data-room-status
-                                                            data-room-id="{{ $room->id }}"
+                                                            class="btn btn-sm btn-soft-primary fw-medium d-flex align-items-center justify-content-center gap-2 py-2 text-nowrap"
+                                                            data-occupied-info
                                                             data-room-number="{{ $room->room_number }}"
-                                                            data-current-label="{{ $statusLabels[$room->status] ?? $room->status }}"
-                                                            data-status="{{ $action['status'] }}"
-                                                            data-label="{{ $action['label'] }}"
-                                                            data-desc="{{ $action['desc'] ?? '' }}"
-                                                            @if (! empty($action['note'])) data-needs-note="1" @endif>
-                                                            @if (! empty($action['icon']))
-                                                                <span class="feather-icon me-1">
-                                                                    <i data-feather="{{ $action['icon'] }}" style="width:13px;height:13px;"></i>
-                                                                </span>
-                                                            @endif
-                                                            {{ $action['label'] }}
+                                                            data-room-type="{{ $room->roomType?->name }}"
+                                                            data-occupant="{{ $occupantSummary }}"
+                                                            data-frontdesk-url="{{ $isAdmin ? route('staff.front-desk.index', ['tab' => 'checkout']) : '' }}"
+                                                            data-edit-url="{{ $isAdmin ? route('admin.rooms.edit', $room) : '' }}">
+                                                            <span class="feather-icon d-inline-flex"><i data-feather="info" style="width:14px;height:14px;"></i></span>
+                                                            <span>Detail Tamu</span>
                                                         </button>
-                                                    @endforeach
-                                                @endif
+                                                    @else
+                                                        @foreach ($actions[$room->status] ?? [] as $action)
+                                                            <button type="button"
+                                                                class="btn btn-sm {{ $action['class'] }} d-flex align-items-center justify-content-center gap-2 py-2 text-nowrap"
+                                                                data-room-status
+                                                                data-room-id="{{ $room->id }}"
+                                                                data-room-number="{{ $room->room_number }}"
+                                                                data-current-label="{{ $statusLabels[$room->status] ?? $room->status }}"
+                                                                data-status="{{ $action['status'] }}"
+                                                                data-label="{{ $action['label'] }}"
+                                                                data-desc="{{ $action['desc'] ?? '' }}"
+                                                                @if (! empty($action['note'])) data-needs-note="1" @endif>
+                                                                @if (! empty($action['icon']))
+                                                                    <span class="feather-icon d-inline-flex">
+                                                                        <i data-feather="{{ $action['icon'] }}" style="width:14px;height:14px;"></i>
+                                                                    </span>
+                                                                @endif
+                                                                <span>{{ $action['label'] }}</span>
+                                                            </button>
+                                                        @endforeach
+                                                    @endif
+                                                </div>
                                             </div>
-                                        </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -308,6 +324,7 @@
     </div>
 @endsection
 
+@if ($canMutate)
 @push('scripts')
     <script>
         (function () {
@@ -408,8 +425,9 @@
                                 }
                             },
                         }).then(function (result) {
-                            if (result.isConfirmed) {
-                                submitRoomStatus(button, result.value.trim());
+                            var confirmed = result && (result.isConfirmed || (result.dismiss === undefined && result.value !== undefined));
+                            if (confirmed) {
+                                submitRoomStatus(button, String(result.value || '').trim());
                             }
                         });
                         return;
@@ -419,12 +437,6 @@
                         title: 'Ubah Status Kamar ' + roomNumber + '?',
                         text: desc || ('Ubah status kamar menjadi "' + label + '".'),
                         icon: 'question',
-                        input: 'text',
-                        inputLabel: 'Catatan Housekeeping (opsional)',
-                        inputPlaceholder: 'Contoh: Sudah ganti sprei, handuk & cek amenitas',
-                        inputAttributes: {
-                            maxlength: 500,
-                        },
                         showCancelButton: true,
                         reverseButtons: true,
                         confirmButtonText: 'Ya, ' + label,
@@ -432,8 +444,9 @@
                         confirmButtonColor: '#007D88',
                         cancelButtonColor: '#6c757d',
                     }).then(function (result) {
-                        if (result.isConfirmed) {
-                            submitRoomStatus(button, result.value ? result.value.trim() : null);
+                        var confirmed = result && (result.isConfirmed || (result.dismiss === undefined && result.value === true));
+                        if (confirmed) {
+                            submitRoomStatus(button, null);
                         }
                     });
                 });
@@ -469,9 +482,10 @@
                     }
 
                     Swal.fire(config).then(function (result) {
-                        if (result.isConfirmed && frontdeskUrl) {
+                        var confirmed = result && (result.isConfirmed || result.value === true);
+                        if (confirmed && frontdeskUrl) {
                             window.location.href = frontdeskUrl;
-                        } else if (result.isDenied && editUrl) {
+                        } else if (result && result.isDenied && editUrl) {
                             window.location.href = editUrl;
                         }
                     });
@@ -480,3 +494,4 @@
         })();
     </script>
 @endpush
+@endif

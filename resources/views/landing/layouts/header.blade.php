@@ -11,14 +11,9 @@
                         <div class="de-flex-col">
                             <!-- logo begin -->
                             <div id="logo">
-                                <a href="{{ route('home') }}" class="hn-brand">
-                                    <span class="hn-brand-mark">
-                                        <i class="fa-solid fa-hotel"></i>
-                                    </span>
-                                    <span class="hn-brand-text">
-                                        <span class="hn-brand-title">Hotel Nusantara</span>
-                                        <span class="hn-brand-sub">Official Booking</span>
-                                    </span>
+                                <a href="{{ route('home') }}" class="hn-brand" aria-label="The Manuk — Beranda">
+                                    <img src="{{ asset('landing/images/logo-the-manuk-biru.webp') }}"
+                                        alt="The Manuk" class="tm-brand-logo">
                                 </a>
                             </div>
                             <!-- logo close -->
@@ -36,20 +31,22 @@
                                             href="{{ route('rooms.index') }}">Kamar</a>
                                     </li>
                                     @auth
-                                        <li>
-                                            <a class="menu-item {{ request()->routeIs('my.bookings.*') ? 'active' : '' }}"
-                                                href="{{ route('my.bookings.index') }}">Reservasi Saya</a>
-                                        </li>
-                                        <li>
-                                            <a class="menu-item {{ request()->routeIs('my.profile.*') ? 'active' : '' }}"
-                                                href="{{ route('my.profile.edit') }}">Profil</a>
-                                        </li>
-                                        @if ($isStaff && Route::has('admin.dashboard'))
+                                        @if (! $isStaff)
+                                            <li>
+                                                <a class="menu-item {{ request()->routeIs('my.bookings.*') ? 'active' : '' }}"
+                                                    href="{{ route('my.bookings.index') }}">Reservasi Saya</a>
+                                            </li>
+                                            <li>
+                                                <a class="menu-item {{ request()->routeIs('my.profile.*') ? 'active' : '' }}"
+                                                    href="{{ route('my.profile.edit') }}">Profil</a>
+                                            </li>
+                                        @elseif (Route::has('admin.dashboard'))
                                             <li>
                                                 <a class="menu-item" href="{{ route('admin.dashboard') }}">Panel Staf</a>
                                             </li>
                                         @endif
                                     @endauth
+                                    <li><a class="menu-item" href="{{ route('home') }}#fasilitas">Fasilitas</a></li>
                                     <li><a class="menu-item" href="{{ route('home') }}#galeri">Galeri</a></li>
                                     <li><a class="menu-item" href="{{ route('home') }}#kontak">Kontak</a></li>
                                 </ul>

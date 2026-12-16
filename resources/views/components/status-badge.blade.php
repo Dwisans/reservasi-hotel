@@ -8,8 +8,10 @@
         'confirmed' => ['Terkonfirmasi', 'bg-success'],
         'checked_in' => ['Sedang Menginap', 'text-white'],
         'checked_out' => ['Selesai', 'bg-secondary'],
+        'cancellation_requested' => ['Menunggu Pembatalan', 'bg-warning text-dark'],
         'cancelled' => ['Dibatalkan', 'bg-danger'],
         'expired' => ['Kedaluwarsa', 'bg-dark'],
+        'approved' => ['Disetujui', 'bg-success'],
 
         // Status kamar fisik (PRD-Frontend §6, KONTRAK-DATA §6.3).
         'available' => ['Tersedia', 'bg-success'],
@@ -22,7 +24,9 @@
         'unpaid' => ['Belum Dibayar', 'bg-secondary'],
         'dp_paid' => ['DP Terbayar', 'bg-info text-dark'],
         'paid' => ['Lunas', 'bg-success'],
-        'refunded' => ['Dikembalikan', 'bg-dark'],
+        'refunded' => ['Dana Dikembalikan', 'bg-dark'],
+        'refund_pending' => ['Menunggu Refund', 'bg-info text-dark'],
+        'refund_available' => ['Bisa Ajukan Refund', 'bg-warning text-dark'],
         'rejected' => ['Ditolak', 'bg-danger'],
         'pending' => ['Menunggu', 'bg-warning text-dark'],
         'success' => ['Berhasil', 'bg-success'],

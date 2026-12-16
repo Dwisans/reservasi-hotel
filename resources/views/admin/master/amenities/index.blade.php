@@ -8,7 +8,10 @@
                     <h1 class="pg-title">Master Data</h1>
                     <p>Fasilitas kamar yang bisa dipasang pada tiap tipe kamar.</p>
                 </div>
-                <a href="{{ route('admin.amenities.create') }}" class="btn btn-primary btn-sm">Tambah Fasilitas</a>
+                <a href="{{ route('admin.amenities.create') }}" class="btn btn-primary btn-sm">
+                    <span class="feather-icon me-1"><i data-feather="plus" style="width:14px;height:14px;"></i></span>
+                    Tambah Fasilitas
+                </a>
             </div>
         </div>
 
@@ -16,11 +19,11 @@
             @include('admin.master._tabs')
 
             <div class="card card-border">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header card-header-action flex-wrap gap-2">
                     <h6 class="mb-0">Daftar Fasilitas</h6>
-                    <form action="{{ route('admin.amenities.index') }}" method="GET" class="d-flex gap-2">
-                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm"
-                            placeholder="Cari fasilitas" style="min-width:200px">
+                    <form action="{{ route('admin.amenities.index') }}" method="GET" class="d-flex flex-wrap gap-2">
+                        <input type="search" name="q" value="{{ $search }}" class="form-control form-control-sm w-auto flex-grow-1"
+                            placeholder="Cari fasilitas">
                         <button type="submit" class="btn btn-light btn-sm">Cari</button>
                         @if ($search !== '')
                             <a href="{{ route('admin.amenities.index') }}" class="btn btn-outline-secondary btn-sm">Reset</a>

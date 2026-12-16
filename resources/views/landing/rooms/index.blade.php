@@ -1,13 +1,13 @@
 @extends('landing.layouts.app')
 
-@section('title', 'Katalog Kamar — Hotel Nusantara')
+@section('title', 'Katalog Kamar — The Manuk')
 
 @section('content')
     <main>
         {{-- Header Katalog dengan Latar Foto Hotel --}}
         <section class="jarallax relative pt-100 pb-50 text-light">
             <img src="{{ asset('landing/images/hotel/deluxe-room/kamar-2-utama.webp') }}" class="jarallax-img"
-                alt="Katalog Kamar Hotel Nusantara">
+                alt="Katalog Kamar The Manuk">
             <div class="container relative z-2">
                 <div class="spacer-single"></div>
                 <div class="row g-3 align-items-end mb-4">
@@ -111,16 +111,16 @@
                     {{-- Hasil pencarian --}}
                     <div class="col-lg-9">
                         @php
-                            // Sembunyikan tipe kamar tanpa sisa kuota saat tanggal dipilih.
+                            $requestedRooms = max(1, (int) ($filters['rooms'] ?? 1));
                             $visibleRoomTypes = $roomTypes->filter(
-                                fn ($roomType) => !isset($roomType->available_units) || $roomType->available_units > 0
+                                fn ($roomType) => !isset($roomType->available_units) || $roomType->available_units >= $requestedRooms
                             );
                         @endphp
 
                         <div class="bg-white rounded-1 p-3 shadow-soft mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                             <div class="fs-14">
-                                <strong class="text-dark">{{ $visibleRoomTypes->count() }}</strong>
-                                <span class="text-muted">tipe kamar ditampilkan</span>
+                                <strong class="text-dark">{{ $roomTypes->total() }}</strong>
+                                <span class="text-muted">tipe kamar ditemukan</span>
                             </div>
                             @if (!empty($filters['check_in_date']) && !empty($filters['check_out_date']))
                                 <div class="fs-13 text-muted">

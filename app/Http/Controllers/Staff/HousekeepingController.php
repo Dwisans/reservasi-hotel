@@ -7,6 +7,7 @@ use App\Http\Requests\Staff\RoomStatusRequest;
 use App\Models\BookingDetail;
 use App\Models\Room;
 use App\Models\RoomStatusLog;
+use App\Models\User;
 use App\Services\AvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,11 +74,18 @@ class HousekeepingController extends Controller
             }
         }
 
+        $counts = Room::select('status', DB::raw('count(*) as total'))
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->all();
+
         $summary = [];
 
         foreach (array_keys(self::TRANSITIONS) as $key) {
-            $summary[$key] = Room::where('status', $key)->count();
+            $summary[$key] = (int) ($counts[$key] ?? 0);
         }
+
+        $canMutate = in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_HOUSEKEEPING], true);
 
         return view('admin.housekeeping.room-board', [
             'roomsByFloor' => $rooms->groupBy('floor'),
@@ -86,6 +94,7 @@ class HousekeepingController extends Controller
             'occupiedBookings' => $occupiedBookings,
             'checkInToday' => $checkInToday,
             'checkOutToday' => $checkOutToday,
+            'canMutate' => $canMutate,
         ]);
     }
 
@@ -106,14 +115,13 @@ class HousekeepingController extends Controller
                 return null;
             }
 
-            // Sinkronkan catatan fisik kamar: simpan laporan kerusakan, bersihkan saat kembali siap disewakan.
+            // Catatan kartu kamar hanya tampil saat laporan kerusakan masuk (maintenance),
+            // dan otomatis dibersihkan begitu kamar kembali siap disewakan (available).
             $roomUpdates = ['status' => $newStatus];
             if ($newStatus === Room::STATUS_MAINTENANCE) {
                 $roomUpdates['notes'] = $notes;
             } elseif ($newStatus === Room::STATUS_AVAILABLE) {
-                $roomUpdates['notes'] = $notes;
-            } elseif ($notes !== null) {
-                $roomUpdates['notes'] = $notes;
+                $roomUpdates['notes'] = null;
             }
 
             $room->update($roomUpdates);

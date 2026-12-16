@@ -23,6 +23,7 @@
         : asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
 
     $available = $roomType->available_units ?? null;
+    $totalUnits = $roomType->total_units ?? null;
     $breakdown = $roomType->rate_breakdown ?? [];
     $nightLabel = ['weekday' => 'Weekday', 'weekend' => 'Weekend', 'season' => 'High Season'];
 @endphp
@@ -31,11 +32,16 @@
     <a href="{{ route('rooms.show', ['roomType' => $roomType->slug] + $query) }}" class="d-block hover">
         <div class="relative overflow-hidden">
             <img src="{{ $imageUrl }}" class="w-100 hover-scale-1-1" alt="{{ $roomType->name }}"
+                loading="lazy" decoding="async"
                 style="height: 240px; object-fit: cover;">
 
             @if ($available !== null)
                 <span class="abs top-0 start-0 m-3 badge {{ $available > 0 ? 'bg-success' : 'bg-danger' }} px-3 py-2 fs-12">
-                    {{ $available > 0 ? 'Sisa ' . $available . ' kamar' : 'Kamar habis' }}
+                    @if ($available > 0)
+                        Tersedia {{ $available }}{{ $totalUnits ? ' / ' . $totalUnits : '' }} kamar
+                    @else
+                        Penuh (0{{ $totalUnits ? ' / ' . $totalUnits : '' }} kamar)
+                    @endif
                 </span>
             @endif
 

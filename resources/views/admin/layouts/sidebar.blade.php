@@ -10,11 +10,10 @@
     <div class="menu-header">
         <span>
             <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('admin.dashboard') }}">
-                <span class="avatar avatar-icon avatar-xs avatar-primary avatar-rounded">
-                    <span class="initial-wrap"><i class="bi bi-building"></i></span>
-                </span>
+                <img src="{{ asset('landing/images/logo-the-manuk-biru.webp') }}" alt="The Manuk"
+                    style="height: 30px; width: auto; object-fit: contain;">
                 <span class="lh-1">
-                    <span class="d-block fs-6 fw-bold text-dark">Hotel&nbsp;Nusantara</span>
+                    <span class="d-block fs-6 fw-bold text-dark">The&nbsp;Manuk</span>
                     <small class="fs-8 text-muted fw-normal">Panel Operasional</small>
                 </span>
             </a>
@@ -110,11 +109,28 @@
                                 <span class="nav-link-text">Verifikasi Pembayaran</span>
                             </a>
                         </li>
+                        @php($pendingCancellations = \App\Models\Cancellation::where('status', 'pending')->count())
+                        <li class="nav-item {{ request()->routeIs('staff.cancellations.*') ? 'active' : '' }}">
+                            <a class="nav-link" href="{{ route('staff.cancellations.index') }}">
+                                <span class="nav-icon-wrap"><span class="svg-icon">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-calendar-off" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z" />
+                                        <path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" />
+                                        <path d="M10 16l4 0" />
+                                    </svg>
+                                </span></span>
+                                <span class="nav-link-text">Penanganan Pembatalan</span>
+                                @if ($pendingCancellations > 0)
+                                    <span class="badge badge-sm badge-danger ms-auto">{{ $pendingCancellations }}</span>
+                                @endif
+                            </a>
+                        </li>
                     </ul>
                 </div>
             @endif
 
-            @if ($isAdmin || $isHousekeeping)
+            @if ($isAdmin || $isHousekeeping || $isReceptionist)
+                @php($attentionRooms = \App\Models\Room::whereIn('status', [\App\Models\Room::STATUS_DIRTY, \App\Models\Room::STATUS_MAINTENANCE])->count())
                 <div class="menu-gap"></div>
                 <div class="menu-group">
                     <div class="nav-header"><span>Housekeeping</span></div>
@@ -129,6 +145,9 @@
                                     </svg>
                                 </span></span>
                                 <span class="nav-link-text">Papan Status Kamar</span>
+                                @if ($attentionRooms > 0)
+                                    <span class="badge badge-sm badge-soft-warning ms-auto">{{ $attentionRooms }}</span>
+                                @endif
                             </a>
                         </li>
                     </ul>

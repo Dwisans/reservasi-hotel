@@ -7,18 +7,18 @@ use App\Models\RoomType;
 use Illuminate\Database\Seeder;
 
 /**
- * Unit kamar fisik sesuai koleksi foto hotel (17 kamar):
- * 1xx = Standard (5), 2xx = Deluxe (5), 3xx = Family (5), 4xx = Suite (2).
+ * Unit kamar fisik sesuai 4 kategori (16 kamar, masing-masing 4 kamar per kategori):
+ * 1xx = Standard (101–104), 2xx = Deluxe (201–204), 3xx = Family (301–304), 4xx = Suite (401–404).
  */
 class RoomSeeder extends Seeder
 {
     public function run(): void
     {
         $layout = [
-            'standard-room' => ['floor' => 1, 'numbers' => ['101', '102', '103', '104', '105']],
-            'deluxe-room' => ['floor' => 2, 'numbers' => ['201', '202', '203', '204', '205']],
-            'family-room' => ['floor' => 3, 'numbers' => ['301', '302', '303', '304', '305']],
-            'suite-room' => ['floor' => 4, 'numbers' => ['401', '402']],
+            'standard-room' => ['floor' => 1, 'numbers' => ['101', '102', '103', '104']],
+            'deluxe-room' => ['floor' => 2, 'numbers' => ['201', '202', '203', '204']],
+            'family-room' => ['floor' => 3, 'numbers' => ['301', '302', '303', '304']],
+            'suite-room' => ['floor' => 4, 'numbers' => ['401', '402', '403', '404']],
         ];
 
         foreach ($layout as $slug => $group) {

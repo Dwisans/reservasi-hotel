@@ -13,15 +13,8 @@
 <!-- Simplebar JS -->
 <script src="{{ asset('admin/vendors/simplebar/dist/simplebar.min.js') }}"></script>
 
-<!-- Data Table JS -->
-<script src="{{ asset('admin/vendors/datatables.net/js/jquery.dataTables.min.js') }}"></script>
-<script src="{{ asset('admin/vendors/datatables.net-bs5/js/dataTables.bootstrap5.min.js') }}"></script>
-
 <!-- SweetAlert2 JS -->
 <script src="{{ asset('admin/vendors/sweetalert2/dist/sweetalert2.min.js') }}"></script>
-
-<!-- Apex JS -->
-<script src="{{ asset('admin/vendors/apexcharts/dist/apexcharts.min.js') }}"></script>
 
 <!-- Init JS -->
 <script src="{{ asset('admin/dist/js/init.js') }}"></script>
@@ -51,7 +44,7 @@
             confirmButtonColor: form.dataset.confirmDanger === '0' ? '#007D88' : '#dc3545',
             cancelButtonColor: '#6c757d',
         }).then(function (result) {
-            if (result.isConfirmed) {
+            if (result && (result.isConfirmed || result.value === true)) {
                 form.dataset.confirmed = '1';
                 form.submit();
             }
