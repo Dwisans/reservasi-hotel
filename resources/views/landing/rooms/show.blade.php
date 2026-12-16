@@ -17,13 +17,18 @@
         $galleryItems = [];
         if ($roomType->images->count() > 0) {
             foreach ($roomType->images as $idx => $image) {
+                $label = 'Foto ' . ($idx + 1);
+                if (preg_match('/kamar-(\d+)-(utama|balkon|mandi|masuk)/i', $image->image_path, $m)) {
+                    $baseLabel = $angleLabels[strtolower($m[2])] ?? ('Foto ' . ($idx + 1));
+                    $label = ((int) $m[1]) > 1 ? $baseLabel . ' · Unit ' . $m[1] : $baseLabel;
+                }
                 $galleryItems[] = [
-                    'url' => asset('storage/' . $image->image_path),
-                    'label' => 'Foto ' . ($idx + 1),
+                    'url' => $image->url(),
+                    'label' => $label,
                 ];
             }
         } else {
-            // Gunakan seluruh sudut foto hotel hasil kompresi untuk tipe kamar ini.
+            // Fallback bila belum ada baris foto di database.
             foreach ([1, 2] as $unitNo) {
                 foreach ($angleLabels as $areaKey => $areaLabel) {
                     $relPath = "landing/images/hotel/{$slug}/kamar-{$unitNo}-{$areaKey}.webp";
@@ -45,7 +50,7 @@
         }
 
         $primary = $roomType->images->firstWhere('is_primary', true) ?? $roomType->images->first();
-        $heroUrl = $primary ? asset('storage/' . $primary->image_path) : $galleryItems[0]['url'];
+        $heroUrl = $primary ? $primary->url() : $galleryItems[0]['url'];
         $heroLabel = $galleryItems[0]['label'];
 
         $nightLabel = ['weekday' => 'Weekday', 'weekend' => 'Weekend', 'season' => 'High Season'];

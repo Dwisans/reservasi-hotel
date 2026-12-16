@@ -19,7 +19,7 @@
 
     $primary = $roomType->images->firstWhere('is_primary', true) ?? $roomType->images->first();
     $imageUrl = $primary
-        ? asset('storage/' . $primary->image_path)
+        ? $primary->url()
         : asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
 
     $available = $roomType->available_units ?? null;

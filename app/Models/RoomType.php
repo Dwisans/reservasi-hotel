@@ -40,7 +40,10 @@ class RoomType extends Model
 
     public function images(): HasMany
     {
-        return $this->hasMany(RoomTypeImage::class);
+        return $this->hasMany(RoomTypeImage::class)
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 
     public function seasonalPrices(): HasMany

@@ -73,8 +73,11 @@ class AdminController extends Controller
         $revenueTrend = $isHousekeeping ? ['labels' => [], 'values' => []] : $this->revenueTrend();
         $recentBookings = $isHousekeeping ? collect() : Booking::with('details.roomType')->latest()->limit(5)->get();
         $monthSummary = $isHousekeeping ? [] : $reports->summary($today->copy()->startOfMonth(), $today);
+        $rankBy = in_array(request()->query('rank_by'), ['revenue', 'orders'], true)
+            ? (string) request()->query('rank_by')
+            : 'revenue';
         $topRoomTypes = $isHousekeeping ? [] : array_slice(
-            $reports->revenueByRoomType($today->copy()->startOfMonth(), $today->copy()->endOfMonth()),
+            $reports->revenueByRoomType($today->copy()->startOfMonth(), $today->copy()->endOfMonth(), $rankBy),
             0,
             4
         );
@@ -86,6 +89,7 @@ class AdminController extends Controller
             'recentBookings' => $recentBookings,
             'monthSummary' => $monthSummary,
             'topRoomTypes' => $topRoomTypes,
+            'rankBy' => $rankBy,
             'pendingCancellations' => $pendingCancellations,
             'isHousekeeping' => $isHousekeeping,
         ]);

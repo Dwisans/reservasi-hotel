@@ -7,12 +7,15 @@ use App\Models\Amenity;
 use App\Models\Booking;
 use App\Models\Room;
 use App\Models\RoomType;
+use App\Models\RoomTypeImage;
 use App\Models\SeasonalPrice;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -152,6 +155,54 @@ class AdminOperationsTest extends TestCase
             ->assertSessionHasErrors('slug');
 
         $this->assertSame(2, RoomType::count());
+    }
+
+    public function test_admin_bisa_unggah_multi_foto_jadikan_utama_dan_hapus_foto_kamar(): void
+    {
+        Storage::fake('public');
+
+        $payload = [
+            'name' => $this->roomType->name,
+            'slug' => $this->roomType->slug,
+            'base_price' => 450000,
+            'weekend_price' => 550000,
+            'capacity' => 2,
+            'size' => 25,
+            'bed_type' => 'King',
+            'is_active' => 1,
+            'images' => [
+                UploadedFile::fake()->image('kamar-a.jpg', 400, 300),
+                UploadedFile::fake()->image('kamar-b.jpg', 400, 300),
+            ],
+        ];
+
+        $this->actingAs($this->admin)
+            ->put(route('admin.room-types.update', $this->roomType), $payload)
+            ->assertRedirect(route('admin.room-types.index'));
+
+        $images = RoomTypeImage::where('room_type_id', $this->roomType->id)->orderBy('sort_order')->get();
+        $this->assertCount(2, $images);
+        $this->assertTrue($images[0]->is_primary);
+        $this->assertFalse($images[1]->is_primary);
+        Storage::disk('public')->assertExists($images[0]->image_path);
+        Storage::disk('public')->assertExists($images[1]->image_path);
+
+        // Jadikan foto kedua sebagai foto utama.
+        $this->actingAs($this->admin)
+            ->patch(route('admin.room-types.images.primary', [$this->roomType, $images[1]]))
+            ->assertRedirect();
+
+        $this->assertFalse($images[0]->fresh()->is_primary);
+        $this->assertTrue($images[1]->fresh()->is_primary);
+
+        // Hapus foto utama -> foto tersisa otomatis dipromosikan menjadi utama.
+        $this->actingAs($this->admin)
+            ->delete(route('admin.room-types.images.destroy', [$this->roomType, $images[1]]))
+            ->assertRedirect();
+
+        Storage::disk('public')->assertMissing($images[1]->image_path);
+        $this->assertCount(1, $this->roomType->images()->get());
+        $this->assertTrue($images[0]->fresh()->is_primary);
     }
 
     public function test_nomor_kamar_harus_unik(): void

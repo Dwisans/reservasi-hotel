@@ -63,6 +63,8 @@ class RoomTypeController extends Controller
 
     public function edit(RoomType $roomType): View
     {
+        $roomType->load('images');
+
         return view('admin.master.room-types.form', [
             'roomType' => $roomType,
             'amenities' => Amenity::orderBy('name')->get(),
@@ -94,7 +96,9 @@ class RoomTypeController extends Controller
 
         $roomType->amenities()->detach();
         foreach ($roomType->images as $image) {
-            Storage::disk('public')->delete($image->image_path);
+            if (! str_starts_with($image->image_path, 'landing/')) {
+                Storage::disk('public')->delete($image->image_path);
+            }
         }
         $roomType->images()->delete();
         $roomType->delete();
@@ -102,6 +106,35 @@ class RoomTypeController extends Controller
         return redirect()
             ->route('admin.room-types.index')
             ->with('success', 'Tipe kamar berhasil dihapus.');
+    }
+
+    public function setPrimaryImage(RoomType $roomType, RoomTypeImage $image): RedirectResponse
+    {
+        abort_if($image->room_type_id !== $roomType->id, 404);
+
+        $roomType->images()->update(['is_primary' => false]);
+        $image->update(['is_primary' => true]);
+
+        return back()->with('success', 'Foto utama tipe kamar diperbarui.');
+    }
+
+    public function destroyImage(RoomType $roomType, RoomTypeImage $image): RedirectResponse
+    {
+        abort_if($image->room_type_id !== $roomType->id, 404);
+
+        $wasPrimary = $image->is_primary;
+
+        if (! str_starts_with($image->image_path, 'landing/')) {
+            Storage::disk('public')->delete($image->image_path);
+        }
+
+        $image->delete();
+
+        if ($wasPrimary) {
+            $roomType->images()->first()?->update(['is_primary' => true]);
+        }
+
+        return back()->with('success', 'Foto tipe kamar berhasil dihapus.');
     }
 
     /** @return array<string, mixed> */
@@ -126,7 +159,7 @@ class RoomTypeController extends Controller
             'amenities' => ['nullable', 'array'],
             'amenities.*' => ['integer', 'exists:amenities,id'],
             'images' => ['nullable', 'array'],
-            'images.*' => ['image', 'max:2048'],
+            'images.*' => ['image', 'max:5120'],
         ]);
     }
 

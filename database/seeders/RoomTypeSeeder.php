@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Amenity;
 use App\Models\RoomType;
+use App\Models\RoomTypeImage;
 use Illuminate\Database\Seeder;
 
 /**
@@ -55,6 +56,39 @@ class RoomTypeSeeder extends Seeder
             $roomType->amenities()->sync(
                 Amenity::whereIn('name', $amenities)->pluck('id')
             );
+
+            $this->seedRoomImages($roomType);
+        }
+    }
+
+    private function seedRoomImages(RoomType $roomType): void
+    {
+        $hasPrimary = $roomType->images()->where('is_primary', true)->exists();
+        $sortBase = (int) $roomType->images()->max('sort_order');
+        $order = $sortBase > 0 ? $sortBase + 1 : 0;
+
+        foreach ([1, 2] as $unitNo) {
+            foreach (['utama', 'balkon', 'mandi', 'masuk'] as $area) {
+                $relPath = "landing/images/hotel/{$roomType->slug}/kamar-{$unitNo}-{$area}.webp";
+                if (! file_exists(public_path($relPath))) {
+                    continue;
+                }
+
+                $created = RoomTypeImage::firstOrCreate(
+                    [
+                        'room_type_id' => $roomType->id,
+                        'image_path' => $relPath,
+                    ],
+                    [
+                        'is_primary' => ! $hasPrimary,
+                        'sort_order' => $order++,
+                    ]
+                );
+
+                if ($created->is_primary) {
+                    $hasPrimary = true;
+                }
+            }
         }
     }
 }

@@ -105,4 +105,42 @@ class ReportServiceTest extends TestCase
         $this->assertSame(50.0, $summary['occupancy']);
         $this->assertSame(2.0, $summary['avg_nights']);
     }
+
+    public function test_opsi_urutan_produk_terlaris_pendapatan_vs_jumlah_pesanan(): void
+    {
+        $standard = RoomType::create([
+            'name' => 'Standard', 'slug' => 'standard',
+            'base_price' => 100000, 'weekend_price' => 100000,
+            'capacity' => 2, 'size' => 18, 'bed_type' => 'Twin', 'is_active' => true,
+        ]);
+        Room::create(['room_type_id' => $standard->id, 'room_number' => '201', 'floor' => 2, 'status' => Room::STATUS_AVAILABLE]);
+        Room::create(['room_type_id' => $standard->id, 'room_number' => '202', 'floor' => 2, 'status' => Room::STATUS_AVAILABLE]);
+
+        $service = app(BookingService::class);
+        foreach (['tamu-a@test.id', 'tamu-b@test.id'] as $idx => $email) {
+            $b = $service->createBooking([
+                'room_type_id' => $standard->id,
+                'check_in_date' => $this->checkIn->toDateString(),
+                'check_out_date' => $this->checkIn->copy()->addDay()->toDateString(),
+                'rooms' => 1,
+                'adults' => 1,
+                'customer_name' => 'Tamu '.$idx,
+                'customer_email' => $email,
+                'customer_phone' => '081234500'.$idx,
+            ]);
+            $b->update(['status' => Booking::STATUS_CONFIRMED, 'payment_status' => Booking::PAYMENT_PAID, 'expires_at' => null]);
+        }
+
+        // Urut pendapatan: Deluxe (800rb) lebih tinggi daripada Standard (200rb).
+        $byRevenue = $this->reports->revenueByRoomType($this->checkIn, $this->checkOut, 'revenue');
+        $this->assertSame('Deluxe', $byRevenue[0]['room_type']);
+        $this->assertSame('Standard', $byRevenue[1]['room_type']);
+
+        // Urut jumlah pesanan: Standard (2 pesanan) lebih tinggi daripada Deluxe (1 pesanan).
+        $byOrders = $this->reports->revenueByRoomType($this->checkIn, $this->checkOut, 'orders');
+        $this->assertSame('Standard', $byOrders[0]['room_type']);
+        $this->assertSame(2, $byOrders[0]['bookings']);
+        $this->assertSame('Deluxe', $byOrders[1]['room_type']);
+        $this->assertSame(1, $byOrders[1]['bookings']);
+    }
 }

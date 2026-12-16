@@ -128,8 +128,11 @@ class ReportService
      *
      * @return array<int, array{room_type: string, revenue: float, room_nights: int, bookings: int}>
      */
-    public function revenueByRoomType(CarbonInterface|string $from, CarbonInterface|string $to): array
-    {
+    public function revenueByRoomType(
+        CarbonInterface|string $from,
+        CarbonInterface|string $to,
+        string $rankBy = 'revenue'
+    ): array {
         [$start, $end] = $this->range($from, $to);
 
         $details = BookingDetail::query()
@@ -171,19 +174,30 @@ class ReportService
         }, $rows));
 
         $totalRoomRevenue = array_sum(array_column($rows, 'revenue'));
+        $totalBookings = array_sum(array_column($rows, 'bookings'));
 
-        $rows = array_map(function (array $row) use ($totalRoomRevenue) {
+        $rows = array_map(function (array $row) use ($totalRoomRevenue, $totalBookings) {
             $row['adr'] = $row['room_nights'] > 0
                 ? round($row['revenue'] / $row['room_nights'], 2)
                 : 0.0;
             $row['share_pct'] = $totalRoomRevenue > 0
                 ? round($row['revenue'] / $totalRoomRevenue * 100, 1)
                 : 0.0;
+            $row['order_share_pct'] = $totalBookings > 0
+                ? round($row['bookings'] / $totalBookings * 100, 1)
+                : 0.0;
 
             return $row;
         }, $rows);
 
-        usort($rows, fn (array $a, array $b) => $b['revenue'] <=> $a['revenue']);
+        if ($rankBy === 'orders') {
+            usort($rows, fn (array $a, array $b) => $b['bookings'] <=> $a['bookings']
+                ?: $b['room_nights'] <=> $a['room_nights']
+                ?: $b['revenue'] <=> $a['revenue']);
+        } else {
+            usort($rows, fn (array $a, array $b) => $b['revenue'] <=> $a['revenue']
+                ?: $b['bookings'] <=> $a['bookings']);
+        }
 
         return $rows;
     }
@@ -293,7 +307,8 @@ class ReportService
     public function businessInsights(
         CarbonInterface|string $from,
         CarbonInterface|string $to,
-        ?int $roomTypeId = null
+        ?int $roomTypeId = null,
+        string $rankBy = 'revenue'
     ): array {
         [$start, $end] = $this->range($from, $to);
 
@@ -338,7 +353,7 @@ class ReportService
                         'revenue' => round((float) $group->sum('total_price'), 2),
                     ];
                 })
-                ->sortByDesc('revenue')
+                ->sortByDesc($rankBy === 'orders' ? 'quantity' : 'revenue')
                 ->take(5)
                 ->values()
                 ->all();

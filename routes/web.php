@@ -113,6 +113,10 @@ Route::middleware(['auth', 'role:admin|housekeeping'])->prefix('housekeeping')->
 // Admin: master data, tarif & promo, pengguna, laporan (KONTRAK-ROUTING §6).
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('room-types', RoomTypeController::class)->except('show');
+    Route::patch('room-types/{roomType}/images/{image}/primary', [RoomTypeController::class, 'setPrimaryImage'])
+        ->name('room-types.images.primary');
+    Route::delete('room-types/{roomType}/images/{image}', [RoomTypeController::class, 'destroyImage'])
+        ->name('room-types.images.destroy');
     Route::resource('rooms', AdminRoomController::class)->except('show');
     Route::resource('amenities', AmenityController::class)->except('show');
     Route::resource('addons', AddonController::class)->except('show');

@@ -22,17 +22,21 @@ class ReportController extends Controller
     public function index(Request $request): View
     {
         [$from, $to, $roomTypeId] = $this->filters($request);
+        $rankBy = in_array($request->query('rank_by'), ['revenue', 'orders'], true)
+            ? (string) $request->query('rank_by')
+            : 'revenue';
 
         $summary = $this->reports->summary($from, $to, $roomTypeId);
-        $insights = $this->reports->businessInsights($from, $to, $roomTypeId);
+        $insights = $this->reports->businessInsights($from, $to, $roomTypeId, $rankBy);
         $daily = $this->reports->dailyRevenue($from, $to, $roomTypeId);
         $occupancy = $this->reports->occupancyRate($from, $to, $roomTypeId);
-        $byRoomType = $this->reports->revenueByRoomType($from, $to);
+        $byRoomType = $this->reports->revenueByRoomType($from, $to, $rankBy);
 
         return view('admin.reports.index', [
             'from' => $from,
             'to' => $to,
             'roomTypeId' => $roomTypeId,
+            'rankBy' => $rankBy,
             'roomTypes' => RoomType::orderBy('name')->get(),
             'summary' => $summary,
             'insights' => $insights,

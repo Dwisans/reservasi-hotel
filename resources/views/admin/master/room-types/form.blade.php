@@ -183,36 +183,43 @@
                         </div>
 
                         <div class="card card-border mb-3">
-                            <div class="card-header"><h6 class="mb-0">Foto</h6></div>
+                            <div class="card-header card-header-action">
+                                <h6 class="mb-0">Foto Tipe Kamar ({{ $existingImages->count() }})</h6>
+                            </div>
                             <div class="card-body">
                                 @if ($existingImages->isNotEmpty())
-                                    <div class="d-flex flex-wrap gap-2 mb-3">
+                                    <div class="row g-2 mb-3">
                                         @foreach ($existingImages as $image)
-                                            <img src="{{ asset('storage/'.$image->image_path) }}" alt="Foto {{ $roomType->name }}"
-                                                class="rounded border" style="width:96px;height:72px;object-fit:cover">
-                                        @endforeach
-                                    </div>
-                                @elseif ($isEdit)
-                                    @php
-                                        $hotelFolders = ['standard-room', 'deluxe-room', 'family-room', 'suite-room'];
-                                        $fallbackSlug = in_array($roomType->slug, $hotelFolders, true) ? $roomType->slug : 'deluxe-room';
-                                    @endphp
-                                    <div class="fs-8 text-muted mb-2">Foto bawaan hotel yang sedang aktif di katalog:</div>
-                                    <div class="d-flex flex-wrap gap-2 mb-3">
-                                        @foreach (['utama', 'balkon', 'mandi', 'masuk'] as $area)
-                                            @if (file_exists(public_path("landing/images/hotel/{$fallbackSlug}/kamar-1-{$area}.webp")))
-                                                <img src="{{ asset("landing/images/hotel/{$fallbackSlug}/kamar-1-{$area}.webp") }}"
-                                                    alt="Foto {{ $roomType->name }} ({{ $area }})"
-                                                    class="rounded border" style="width:96px;height:72px;object-fit:cover">
-                                            @endif
+                                            <div class="col-6">
+                                                <div class="border rounded p-1 bg-light position-relative">
+                                                    <img src="{{ $image->url() }}" alt="Foto {{ $roomType->name }}"
+                                                        class="w-100 rounded" style="height:82px;object-fit:cover">
+                                                    <div class="d-flex align-items-center justify-content-between gap-1 mt-1 px-1">
+                                                        @if ($image->is_primary)
+                                                            <span class="badge badge-soft-success">Utama</span>
+                                                        @else
+                                                            <button type="submit" form="img-primary-{{ $image->id }}"
+                                                                class="btn btn-xs btn-outline-light text-dark py-0 px-1 fs-8">
+                                                                Jadikan Utama
+                                                            </button>
+                                                        @endif
+                                                        <button type="submit" form="img-del-{{ $image->id }}"
+                                                            class="btn btn-icon btn-xs btn-flush-dark btn-rounded flush-soft-hover"
+                                                            data-bs-toggle="tooltip" title="Hapus foto" aria-label="Hapus foto">
+                                                            <span class="icon"><span class="feather-icon"><i data-feather="trash-2" style="width:13px;height:13px;"></i></span></span>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         @endforeach
                                     </div>
                                 @endif
                                 <label class="form-label" for="images">Unggah foto baru</label>
-                                <input type="file" class="form-control @error('images') is-invalid @enderror"
+                                <input type="file" class="form-control @if ($errors->has('images') || $errors->has('images.*')) is-invalid @endif"
                                     id="images" name="images[]" accept="image/*" multiple>
                                 @error('images')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                                <div class="form-text">Bisa lebih dari satu. Foto pertama otomatis jadi foto utama.</div>
+                                @error('images.*')<div class="text-danger fs-8 mt-1">{{ $message }}</div>@enderror
+                                <div class="form-text">Bisa pilih lebih dari satu foto sekaligus (maks. 5 MB per foto). Foto pertama otomatis jadi foto utama bila belum ada.</div>
                             </div>
                         </div>
 
@@ -227,6 +234,26 @@
                     </div>
                 </div>
             </form>
+
+            @if ($isEdit && $existingImages->isNotEmpty())
+                @foreach ($existingImages as $image)
+                    <form id="img-primary-{{ $image->id }}"
+                        action="{{ route('admin.room-types.images.primary', [$roomType, $image]) }}"
+                        method="POST" class="d-none">
+                        @csrf
+                        @method('PATCH')
+                    </form>
+                    <form id="img-del-{{ $image->id }}"
+                        action="{{ route('admin.room-types.images.destroy', [$roomType, $image]) }}"
+                        method="POST" class="d-none"
+                        data-confirm-title="Hapus Foto?"
+                        data-confirm="Foto ini akan dihapus dari tipe kamar {{ $roomType->name }}."
+                        data-confirm-btn="Ya, Hapus">
+                        @csrf
+                        @method('DELETE')
+                    </form>
+                @endforeach
+            @endif
         </div>
     </div>
 @endsection

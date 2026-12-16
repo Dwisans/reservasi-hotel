@@ -319,19 +319,34 @@
 
                     <div class="col-12 col-xl-6 d-flex flex-column gap-3">
                         <div class="card card-border mb-0">
-                            <div class="card-header card-header-action py-2">
+                            <div class="card-header card-header-action py-2 flex-wrap gap-2">
                                 <h6 class="mb-0">Tipe Kamar Terlaris (Bulan Ini)</h6>
-                                @if ($isAdmin)
-                                    <a href="{{ route('admin.reports.index', ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->endOfMonth()->toDateString()]) }}" class="fs-8 link-primary">
-                                        Detail Terlaris &rarr;
+                                <div class="d-flex align-items-center gap-1">
+                                    <a href="{{ route('admin.dashboard', ['rank_by' => 'revenue']) }}"
+                                        class="btn btn-xs {{ ($rankBy ?? 'revenue') === 'revenue' ? 'btn-primary' : 'btn-outline-light text-dark' }}">
+                                        Pendapatan
                                     </a>
-                                @endif
+                                    <a href="{{ route('admin.dashboard', ['rank_by' => 'orders']) }}"
+                                        class="btn btn-xs {{ ($rankBy ?? 'revenue') === 'orders' ? 'btn-primary' : 'btn-outline-light text-dark' }}">
+                                        Pesanan
+                                    </a>
+                                    @if ($isAdmin)
+                                        <a href="{{ route('admin.reports.index', ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->endOfMonth()->toDateString(), 'rank_by' => $rankBy ?? 'revenue']) }}" class="fs-8 link-primary ms-1">
+                                            Detail &rarr;
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
                             <div class="card-body p-0">
                                 <div class="table-responsive">
                                     <table class="table table-sm table-hover mb-0 align-middle">
                                         <tbody>
                                             @forelse ($topRoomTypes ?? [] as $row)
+                                                @php
+                                                    $portion = ($rankBy ?? 'revenue') === 'orders'
+                                                        ? ($row['order_share_pct'] ?? 0)
+                                                        : ($row['share_pct'] ?? 0);
+                                                @endphp
                                                 <tr>
                                                     <td class="fw-medium text-dark fs-7">
                                                         @if ($loop->first)
@@ -339,9 +354,9 @@
                                                         @endif
                                                         {{ $row['room_type'] }}
                                                     </td>
-                                                    <td class="text-center fs-8 text-muted">{{ $row['room_nights'] }} malam</td>
+                                                    <td class="text-center fs-8 text-muted">{{ $row['bookings'] ?? 0 }}x · {{ $row['room_nights'] }} mlm</td>
                                                     <td class="text-center">
-                                                        <span class="badge badge-soft-primary">{{ $row['share_pct'] ?? 0 }}%</span>
+                                                        <span class="badge badge-soft-primary">{{ $portion }}%</span>
                                                     </td>
                                                     <td class="text-end fw-bold text-dark fs-7">
                                                         Rp {{ number_format($row['revenue'], 0, ',', '.') }}

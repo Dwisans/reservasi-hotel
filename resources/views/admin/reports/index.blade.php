@@ -48,7 +48,7 @@
                                 @php
                                     $isActivePreset = $from->toDateString() === $presetDates['from'] && $to->toDateString() === $presetDates['to'];
                                 @endphp
-                                <a href="{{ route('admin.reports.index', array_filter(['from' => $presetDates['from'], 'to' => $presetDates['to'], 'room_type_id' => $roomTypeId])) }}"
+                                <a href="{{ route('admin.reports.index', array_filter(['from' => $presetDates['from'], 'to' => $presetDates['to'], 'room_type_id' => $roomTypeId, 'rank_by' => $rankBy])) }}"
                                     class="btn btn-xs {{ $isActivePreset ? 'btn-primary' : 'btn-outline-light text-dark' }}">
                                     {{ $presetLabel }}
                                 </a>
@@ -56,6 +56,7 @@
                         </div>
                     </div>
                     <form action="{{ route('admin.reports.index') }}" method="GET" class="row g-3 align-items-end">
+                        <input type="hidden" name="rank_by" value="{{ $rankBy }}">
                         <div class="col-12 col-sm-6 col-md-3">
                             <label class="form-label fs-7" for="from">Dari tanggal</label>
                             <input type="date" class="form-control form-control-sm" id="from" name="from"
@@ -217,12 +218,28 @@
             </div>
 
             {{-- Yang Terlaris (Kamar & Add-on) --}}
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h6 class="mb-0 text-dark">Produk Terlaris</h6>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Urutan Produk Terlaris">
+                    <a href="{{ route('admin.reports.index', array_filter(['from' => $from->toDateString(), 'to' => $to->toDateString(), 'room_type_id' => $roomTypeId, 'rank_by' => 'revenue'])) }}"
+                        class="btn {{ $rankBy === 'revenue' ? 'btn-primary' : 'btn-outline-light text-dark' }}">
+                        Pendapatan Tertinggi
+                    </a>
+                    <a href="{{ route('admin.reports.index', array_filter(['from' => $from->toDateString(), 'to' => $to->toDateString(), 'room_type_id' => $roomTypeId, 'rank_by' => 'orders'])) }}"
+                        class="btn {{ $rankBy === 'orders' ? 'btn-primary' : 'btn-outline-light text-dark' }}">
+                        Paling Sering Dipesan
+                    </a>
+                </div>
+            </div>
+
             <div class="row g-3">
                 <div class="col-12 col-xl-6">
                     <div class="card card-border mb-0 h-100">
                         <div class="card-header card-header-action">
                             <h6 class="mb-0">Tipe Kamar Terlaris</h6>
-                            <span class="badge badge-soft-success">Urut Terbanyak</span>
+                            <span class="badge {{ $rankBy === 'orders' ? 'badge-soft-indigo' : 'badge-soft-success' }}">
+                                {{ $rankBy === 'orders' ? 'Urut Jumlah Pesanan' : 'Urut Pendapatan' }}
+                            </span>
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">
@@ -230,13 +247,19 @@
                                     <thead>
                                         <tr>
                                             <th>Tipe Kamar</th>
-                                            <th class="text-center">Malam Terjual</th>
+                                            <th class="text-center">Pesanan</th>
+                                            <th class="text-center">Malam</th>
                                             <th class="text-center">Porsi</th>
                                             <th class="text-end">Total</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @forelse ($byRoomType as $row)
+                                            @php
+                                                $portion = $rankBy === 'orders'
+                                                    ? ($row['order_share_pct'] ?? 0)
+                                                    : ($row['share_pct'] ?? 0);
+                                            @endphp
                                             <tr>
                                                 <td class="fw-medium text-dark">
                                                     @if ($loop->first)
@@ -244,9 +267,10 @@
                                                     @endif
                                                     {{ $row['room_type'] }}
                                                 </td>
-                                                <td class="text-center">{{ $row['room_nights'] }} malam</td>
+                                                <td class="text-center fw-medium">{{ $row['bookings'] ?? 0 }}x</td>
+                                                <td class="text-center text-muted">{{ $row['room_nights'] }} mlm</td>
                                                 <td class="text-center">
-                                                    <span class="badge badge-soft-primary">{{ $row['share_pct'] ?? 0 }}%</span>
+                                                    <span class="badge badge-soft-primary">{{ $portion }}%</span>
                                                 </td>
                                                 <td class="text-end fw-bold text-dark">
                                                     Rp {{ number_format($row['revenue'], 0, ',', '.') }}
@@ -254,7 +278,7 @@
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="4" class="text-center text-muted py-4">
+                                                <td colspan="5" class="text-center text-muted py-4">
                                                     Belum ada kamar terjual pada rentang ini.
                                                 </td>
                                             </tr>
@@ -270,7 +294,9 @@
                     <div class="card card-border mb-0 h-100">
                         <div class="card-header card-header-action">
                             <h6 class="mb-0">Layanan Tambahan (Add-on) Terlaris</h6>
-                            <span class="badge badge-soft-indigo">Populer</span>
+                            <span class="badge {{ $rankBy === 'orders' ? 'badge-soft-indigo' : 'badge-soft-success' }}">
+                                {{ $rankBy === 'orders' ? 'Urut Jumlah Terjual' : 'Urut Pendapatan' }}
+                            </span>
                         </div>
                         <div class="card-body p-0">
                             <div class="table-responsive">

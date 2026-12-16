@@ -22,4 +22,18 @@ class RoomTypeImage extends Model
     {
         return $this->belongsTo(RoomType::class);
     }
+
+    /** URL publik siap tampil (mendukung aset bawaan `landing/...` dan upload `storage/...`). */
+    public function url(): string
+    {
+        if (str_starts_with($this->image_path, 'http://') || str_starts_with($this->image_path, 'https://')) {
+            return $this->image_path;
+        }
+
+        if (str_starts_with($this->image_path, 'landing/')) {
+            return asset($this->image_path);
+        }
+
+        return asset('storage/'.ltrim($this->image_path, '/'));
+    }
 }
