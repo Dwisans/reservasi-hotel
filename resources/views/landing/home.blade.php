@@ -259,35 +259,28 @@
                     @endforeach
                 </div>
 
-                <div class="row g-3 mt-4 text-center">
-                    <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
-                            <i class="fas fa-wifi fs-20 mb-2 d-block"></i>
-                            <div class="fw-bold fs-14">Wi-Fi Cepat</div>
-                            <small class="op-8">Seluruh area hotel</small>
+                @php
+                    $facilityHighlights = [
+                        ['icon' => 'fas fa-wifi', 'title' => 'Wi-Fi Cepat', 'desc' => 'Seluruh area hotel'],
+                        ['icon' => 'fas fa-bell-concierge', 'title' => 'Resepsionis 24 Jam', 'desc' => 'Check-in & bantuan cepat'],
+                        ['icon' => 'fas fa-square-parking', 'title' => 'Parkir Aman', 'desc' => 'Pengawasan 24 jam'],
+                        ['icon' => 'fas fa-wheelchair', 'title' => 'Akses Ramah Tamu', 'desc' => 'Lift & jalur landai tersedia'],
+                    ];
+                @endphp
+
+                <div class="row g-3 mt-4">
+                    @foreach ($facilityHighlights as $highlight)
+                        <div class="col-6 col-md-3 wow fadeInUp" data-wow-delay="{{ $loop->index * 0.08 }}s">
+                            <div class="bg-white text-dark rounded-1 p-3 p-md-4 shadow-soft h-100 d-flex flex-column align-items-center text-center">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2"
+                                    style="width:46px;height:46px;background:rgba(var(--primary-color-rgb),0.12);color:var(--primary-color);">
+                                    <i class="{{ $highlight['icon'] }} fs-20"></i>
+                                </span>
+                                <div class="fw-bold fs-15 text-dark mb-1">{{ $highlight['title'] }}</div>
+                                <small class="text-muted fs-13">{{ $highlight['desc'] }}</small>
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
-                            <i class="fas fa-bell-concierge fs-20 mb-2 d-block"></i>
-                            <div class="fw-bold fs-14">Resepsionis 24 Jam</div>
-                            <small class="op-8">Check-in &amp; bantuan cepat</small>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
-                            <i class="fas fa-square-parking fs-20 mb-2 d-block"></i>
-                            <div class="fw-bold fs-14">Parkir Aman</div>
-                            <small class="op-8">Pengawasan 24 jam</small>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.14);">
-                            <i class="fas fa-wheelchair fs-20 mb-2 d-block"></i>
-                            <div class="fw-bold fs-14">Akses Ramah Tamu</div>
-                            <small class="op-8">Lift &amp; jalur landai tersedia</small>
-                        </div>
-                    </div>
+                    @endforeach
                 </div>
             </div>
         </section>
