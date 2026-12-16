@@ -15,7 +15,7 @@
 
         $roleSubtitle = match ($role) {
             'admin' => 'Ringkasan operasional harian, kas bersih, dan status kamar terkini.',
-            'receptionist' => 'Pantau check-in, check-out, verifikasi pembayaran, dan refund hari ini.',
+            'receptionist' => 'Pantau check-in, check-out, transaksi pembayaran, dan refund hari ini.',
             'housekeeping' => 'Pantau kamar kotor, pembersihan, dan kondisi seluruh unit kamar.',
             default => 'Ringkasan operasional harian The Manuk.',
         };
@@ -133,7 +133,7 @@
                                             {{ $roomSummary['available'] ?? 0 }} kamar siap huni
                                         </div>
                                     </div>
-                                    <div class="avatar avatar-icon avatar-sm avatar-soft-info avatar-rounded">
+                                    <div class="avatar avatar-icon avatar-sm avatar-soft-indigo avatar-rounded">
                                         <span class="initial-wrap"><span class="feather-icon"><i data-feather="calendar"></i></span></span>
                                     </div>
                                 </div>
@@ -165,7 +165,7 @@
                                 </div>
                                 <div class="d-flex flex-wrap gap-2 mt-2 fs-8">
                                     @if ($pendingVerifications > 0)
-                                        <a href="{{ route('staff.payments.index', ['status' => 'pending']) }}" class="link-primary">Verifikasi &rarr;</a>
+                                        <a href="{{ route('staff.payments.index', ['status' => 'pending']) }}" class="link-primary">Cek Transaksi &rarr;</a>
                                     @endif
                                     @if ($pendingCancellations > 0)
                                         <a href="{{ route('staff.cancellations.index', ['status' => 'pending']) }}" class="link-danger">Batal &rarr;</a>
@@ -184,36 +184,64 @@
                     <div class="col-6 col-lg-3">
                         <div class="card card-border h-100 mb-0">
                             <div class="card-body py-3">
-                                <span class="fs-7 text-muted fw-medium d-block">Kamar Kotor</span>
-                                <div class="fs-3 fw-bold text-warning mt-1">{{ $stats['dirty_rooms'] }}</div>
-                                <a href="{{ route('staff.housekeeping.index', ['status' => 'dirty']) }}" class="fs-8 link-primary d-inline-block mt-1">Lihat &rarr;</a>
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="fs-7 text-muted fw-medium d-block">Kamar Kotor</span>
+                                        <div class="fs-3 fw-bold text-warning mt-1">{{ $stats['dirty_rooms'] }}</div>
+                                    </div>
+                                    <div class="avatar avatar-icon avatar-sm avatar-soft-warning avatar-rounded">
+                                        <span class="initial-wrap"><span class="feather-icon"><i data-feather="alert-circle"></i></span></span>
+                                    </div>
+                                </div>
+                                <a href="{{ route('staff.housekeeping.index', ['status' => 'dirty']) }}" class="fs-8 link-primary d-inline-block mt-2">Lihat &rarr;</a>
                             </div>
                         </div>
                     </div>
                     <div class="col-6 col-lg-3">
                         <div class="card card-border h-100 mb-0">
                             <div class="card-body py-3">
-                                <span class="fs-7 text-muted fw-medium d-block">Dibersihkan</span>
-                                <div class="fs-3 fw-bold text-info mt-1">{{ $roomSummary['cleaning'] ?? 0 }}</div>
-                                <a href="{{ route('staff.housekeeping.index', ['status' => 'cleaning']) }}" class="fs-8 link-primary d-inline-block mt-1">Lihat &rarr;</a>
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="fs-7 text-muted fw-medium d-block">Dibersihkan</span>
+                                        <div class="fs-3 fw-bold text-indigo mt-1">{{ $roomSummary['cleaning'] ?? 0 }}</div>
+                                    </div>
+                                    <div class="avatar avatar-icon avatar-sm avatar-soft-indigo avatar-rounded">
+                                        <span class="initial-wrap"><span class="feather-icon"><i data-feather="refresh-cw"></i></span></span>
+                                    </div>
+                                </div>
+                                <a href="{{ route('staff.housekeeping.index', ['status' => 'cleaning']) }}" class="fs-8 link-primary d-inline-block mt-2">Lihat &rarr;</a>
                             </div>
                         </div>
                     </div>
                     <div class="col-6 col-lg-3">
                         <div class="card card-border h-100 mb-0">
                             <div class="card-body py-3">
-                                <span class="fs-7 text-muted fw-medium d-block">Perbaikan</span>
-                                <div class="fs-3 fw-bold text-danger mt-1">{{ $roomSummary['maintenance'] ?? 0 }}</div>
-                                <a href="{{ route('staff.housekeeping.index', ['status' => 'maintenance']) }}" class="fs-8 link-primary d-inline-block mt-1">Lihat &rarr;</a>
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="fs-7 text-muted fw-medium d-block">Perbaikan</span>
+                                        <div class="fs-3 fw-bold text-danger mt-1">{{ $roomSummary['maintenance'] ?? 0 }}</div>
+                                    </div>
+                                    <div class="avatar avatar-icon avatar-sm avatar-soft-danger avatar-rounded">
+                                        <span class="initial-wrap"><span class="feather-icon"><i data-feather="tool"></i></span></span>
+                                    </div>
+                                </div>
+                                <a href="{{ route('staff.housekeeping.index', ['status' => 'maintenance']) }}" class="fs-8 link-primary d-inline-block mt-2">Lihat &rarr;</a>
                             </div>
                         </div>
                     </div>
                     <div class="col-6 col-lg-3">
                         <div class="card card-border h-100 mb-0">
                             <div class="card-body py-3">
-                                <span class="fs-7 text-muted fw-medium d-block">Siap Huni</span>
-                                <div class="fs-3 fw-bold text-success mt-1">{{ $roomSummary['available'] ?? 0 }}</div>
-                                <div class="fs-8 text-muted mt-1">Dari {{ array_sum($roomSummary) }} unit</div>
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="fs-7 text-muted fw-medium d-block">Siap Huni</span>
+                                        <div class="fs-3 fw-bold text-success mt-1">{{ $roomSummary['available'] ?? 0 }}</div>
+                                    </div>
+                                    <div class="avatar avatar-icon avatar-sm avatar-soft-success avatar-rounded">
+                                        <span class="initial-wrap"><span class="feather-icon"><i data-feather="check-circle"></i></span></span>
+                                    </div>
+                                </div>
+                                <div class="fs-8 text-muted mt-2">Dari {{ array_sum($roomSummary) }} unit</div>
                             </div>
                         </div>
                     </div>

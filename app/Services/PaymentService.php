@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Exceptions\InvalidWebhookSignatureException;
-use App\Jobs\SendBookingVoucherJob;
 use App\Models\Booking;
 use App\Models\Payment;
 use Illuminate\Support\Facades\DB;
@@ -108,12 +107,6 @@ class PaymentService
 
             return $payment->fresh('booking');
         });
-
-        // Email E-Voucher dikirim lewat queue agar kegagalan email tidak
-        // membatalkan perubahan status pembayaran/booking.
-        if ($decision === 'approve') {
-            SendBookingVoucherJob::dispatch($result->booking_id);
-        }
 
         return $result;
     }
@@ -312,7 +305,7 @@ class PaymentService
             return;
         }
 
-        $shouldDispatchVoucher = DB::transaction(function () use ($booking, $payload, $transactionId, $paymentStatus, $gatewayStatus) {
+        DB::transaction(function () use ($booking, $payload, $transactionId, $paymentStatus, $gatewayStatus) {
             $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             // Cari pembayaran gateway: utamakan yang sudah punya transaction_id sama,
@@ -420,10 +413,6 @@ class PaymentService
 
             return true;
         });
-
-        if ($shouldDispatchVoucher) {
-            SendBookingVoucherJob::dispatch($booking->id);
-        }
     }
 
     /**
@@ -456,6 +445,8 @@ class PaymentService
             ->unique()
             ->values();
 
+        $coreApiBlocked = false;
+
         foreach ($orderIds as $orderId) {
             try {
                 $response = Http::withBasicAuth($serverKey, '')
@@ -467,6 +458,10 @@ class PaymentService
                 }
 
                 if ($response->failed()) {
+                    if ($response->status() === 403) {
+                        $coreApiBlocked = true;
+                    }
+
                     Log::warning('Midtrans Status API gagal untuk '.$orderId.': HTTP '.$response->status());
 
                     continue;
@@ -498,6 +493,70 @@ class PaymentService
             } catch (\Throwable $e) {
                 // Best-effort: gagal verifikasi tidak boleh mengganggu halaman sukses.
                 Log::warning('Gagal verifikasi gateway '.$orderId.': '.$e->getMessage());
+            }
+        }
+
+        if ($coreApiBlocked) {
+            return $this->confirmViaSnapToken($booking, $serverKey);
+        }
+
+        return false;
+    }
+
+    /**
+     * Fallback saat Midtrans Core Status API (/v2/.../status) menolak akses (HTTP 403).
+     * Mengueri Snap API berdasarkan `snap_token`: Midtrans mengembalikan HTTP 409
+     * ("transaction has been succeed") apabila transaksi pada token tersebut sudah lunas.
+     */
+    private function confirmViaSnapToken(Booking $booking, string $serverKey): bool
+    {
+        $snapBaseUrl = config('booking.midtrans_is_production')
+            ? 'https://app.midtrans.com'
+            : 'https://app.sandbox.midtrans.com';
+
+        $pendingGatewayPayments = $booking->payments()
+            ->where('payment_type', Payment::TYPE_GATEWAY)
+            ->where('status', Payment::STATUS_PENDING)
+            ->whereNotNull('snap_token')
+            ->orderByDesc('id')
+            ->get();
+
+        foreach ($pendingGatewayPayments as $payment) {
+            try {
+                $response = Http::withBasicAuth($serverKey, '')
+                    ->acceptJson()
+                    ->get($snapBaseUrl.'/snap/v1/transactions/'.$payment->snap_token);
+
+                if ($response->status() !== 409) {
+                    continue;
+                }
+
+                $messages = strtolower(implode(' ', (array) ($response->json('error_messages') ?? [])));
+
+                if (! str_contains($messages, 'transaction has been succeed')) {
+                    continue;
+                }
+
+                $midtransType = match ($payment->payment_method) {
+                    Payment::METHOD_QRIS => 'qris',
+                    Payment::METHOD_EWALLET => 'gopay',
+                    default => 'bank_transfer',
+                };
+
+                $this->applyGatewayNotification([
+                    'order_id' => $payment->snap_order_id ?: $booking->booking_code,
+                    'status_code' => '200',
+                    'gross_amount' => number_format((float) $payment->amount, 2, '.', ''),
+                    'transaction_status' => 'settlement',
+                    'transaction_id' => 'snap-'.$payment->snap_token,
+                    'payment_type' => $midtransType,
+                ]);
+
+                Log::info('Booking '.$booking->booking_code.' dikonfirmasi via fallback Snap API Midtrans.');
+
+                return true;
+            } catch (\Throwable $e) {
+                Log::warning('Gagal fallback Snap token '.$payment->snap_token.': '.$e->getMessage());
             }
         }
 

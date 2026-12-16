@@ -9,15 +9,18 @@
     <!-- Brand -->
     <div class="menu-header">
         <span>
-            <a class="navbar-brand d-flex align-items-center gap-2" href="{{ route('admin.dashboard') }}">
-                <img src="{{ asset('landing/images/logo-the-manuk-biru.webp') }}" alt="The Manuk"
-                    style="height: 30px; width: auto; object-fit: contain;">
-                <span class="lh-1">
-                    <span class="d-block fs-6 fw-bold text-dark">The&nbsp;Manuk</span>
-                    <small class="fs-8 text-muted fw-normal">Panel Operasional</small>
+            <a class="navbar-brand" href="{{ route('admin.dashboard') }}">
+                <span class="brand-img d-inline-flex align-items-center gap-2">
+                    <img src="{{ asset('landing/images/logo-the-manuk-biru.webp') }}" alt="The Manuk"
+                        style="height: 30px; width: auto; object-fit: contain;">
+                    <span class="lh-1 text-nowrap">
+                        <span class="d-block fs-6 fw-bold text-dark">The&nbsp;Manuk</span>
+                        <small class="fs-8 text-muted fw-normal">Panel Operasional</small>
+                    </span>
                 </span>
             </a>
-            <button class="btn btn-icon btn-rounded btn-flush-dark flush-soft-hover navbar-toggle">
+            <button class="btn btn-icon btn-rounded btn-flush-dark flush-soft-hover navbar-toggle"
+                title="Buka / Tutup Sidebar" aria-label="Buka / Tutup Sidebar">
                 <span class="icon">
                     <span class="svg-icon fs-5">
                         <svg xmlns="http://www.w3.org/2000/svg" class="icon icon-tabler icon-tabler-arrow-bar-to-left" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -106,7 +109,7 @@
                                         <path d="M14 8h-2.5a1.5 1.5 0 0 0 0 3h1a1.5 1.5 0 0 1 0 3h-2.5" />
                                     </svg>
                                 </span></span>
-                                <span class="nav-link-text">Verifikasi Pembayaran</span>
+                                <span class="nav-link-text">Transaksi</span>
                             </a>
                         </li>
                         @php($pendingCancellations = \App\Models\Cancellation::where('status', 'pending')->count())

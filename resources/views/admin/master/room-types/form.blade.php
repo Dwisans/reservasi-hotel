@@ -145,7 +145,11 @@
                                                         </td>
                                                         <td class="text-end">
                                                             <a href="{{ route('admin.rooms.edit', $unit) }}"
-                                                                class="btn btn-sm btn-outline-primary">Edit Unit</a>
+                                                                class="btn btn-xs btn-outline-light text-dark d-inline-flex align-items-center gap-1"
+                                                                title="Edit Unit">
+                                                                <span class="feather-icon"><i data-feather="edit-2" style="width:12px;height:12px;"></i></span>
+                                                                <span>Edit Unit</span>
+                                                            </a>
                                                         </td>
                                                     </tr>
                                                 @empty

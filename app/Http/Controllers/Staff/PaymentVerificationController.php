@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Staff\PaymentVerificationRequest;
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Services\BookingService;
 use App\Services\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,10 @@ use InvalidArgumentException;
  */
 class PaymentVerificationController extends Controller
 {
-    public function __construct(private PaymentService $payments) {}
+    public function __construct(
+        private PaymentService $payments,
+        private BookingService $bookings,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -110,6 +114,13 @@ class PaymentVerificationController extends Controller
 
         if ($confirmed || $payment->status === Payment::STATUS_SUCCESS) {
             return back()->with('success', 'Pembayaran gateway berhasil diverifikasi dan booking dikonfirmasi.');
+        }
+
+        $booking->refresh();
+
+        if ($booking->status === Booking::STATUS_PENDING_PAYMENT && $booking->expires_at?->isPast()) {
+            $this->bookings->expirePendingBookings();
+            $payment->refresh();
         }
 
         if ($payment->status === Payment::STATUS_FAILED) {

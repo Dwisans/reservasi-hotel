@@ -64,11 +64,9 @@
 
                             <p class="fs-14 text-muted">
                                 @if ($isConfirmed)
-                                    Invoice resmi telah dikirim ke email
-                                    <strong>{{ $booking->customer_email }}</strong> serta WhatsApp
-                                    <strong>{{ $booking->customer_phone }}</strong>.
+                                    Anda dapat mengunduh invoice resmi dan memantau status reservasi langsung melalui tombol di bawah ini.
                                 @else
-                                    Kami akan mengirim notifikasi setelah pembayaran diverifikasi staf.
+                                    Pembayaran sedang diproses. Status reservasi akan diperbarui secara otomatis begitu pembayaran diterima.
                                 @endif
                             </p>
 

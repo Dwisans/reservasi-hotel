@@ -14,7 +14,7 @@
 
     $roleBadgeClass = [
         'admin' => 'badge-soft-primary',
-        'receptionist' => 'badge-soft-info',
+        'receptionist' => 'badge-soft-indigo',
         'housekeeping' => 'badge-soft-warning',
     ][$role] ?? 'badge-soft-secondary';
 

@@ -35,8 +35,4 @@ return [
     // `X-Override-Notification` pada setiap transaksi Snap sehingga notifikasi
     // tidak bergantung pada setelan dashboard (mis. saat memakai ngrok).
     'midtrans_notification_url' => env('MIDTRANS_NOTIFICATION_URL'),
-
-    // WhatsApp gateway (PRD.md §1, §2.4). Kosong = hanya dicatat ke log.
-    'wa_gateway_url' => env('WA_GATEWAY_URL'),
-    'wa_gateway_token' => env('WA_GATEWAY_TOKEN'),
 ];

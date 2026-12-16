@@ -61,17 +61,26 @@
                                         <td class="text-end">Rp {{ number_format($season->price, 0, ',', '.') }}</td>
                                         <td class="text-center">{{ $season->priority }}</td>
                                         <td class="text-end text-nowrap">
-                                            <a href="{{ route('admin.pricing.seasons.edit', $season) }}"
-                                                class="btn btn-sm btn-outline-primary">Ubah</a>
-                                            <form action="{{ route('admin.pricing.seasons.destroy', $season) }}" method="POST"
-                                                class="d-inline"
-                                                data-confirm-title="Hapus Periode High Season?"
-                                                data-confirm="Periode {{ $season->name }} akan dihapus. Lanjutkan?"
-                                                data-confirm-btn="Ya, Hapus">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
-                                            </form>
+                                            <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                <a href="{{ route('admin.pricing.seasons.edit', $season) }}"
+                                                    class="btn btn-icon btn-flush-dark btn-rounded flush-soft-hover"
+                                                    data-bs-toggle="tooltip" data-bs-placement="top" title="Ubah" aria-label="Ubah">
+                                                    <span class="icon"><span class="feather-icon"><i data-feather="edit-2"></i></span></span>
+                                                </a>
+                                                <form action="{{ route('admin.pricing.seasons.destroy', $season) }}" method="POST"
+                                                    class="d-inline"
+                                                    data-confirm-title="Hapus Periode High Season?"
+                                                    data-confirm="Periode {{ $season->name }} akan dihapus. Lanjutkan?"
+                                                    data-confirm-btn="Ya, Hapus">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                        class="btn btn-icon btn-flush-dark btn-rounded flush-soft-hover del-button"
+                                                        data-bs-toggle="tooltip" data-bs-placement="top" title="Hapus" aria-label="Hapus">
+                                                        <span class="icon"><span class="feather-icon"><i data-feather="trash-2"></i></span></span>
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty

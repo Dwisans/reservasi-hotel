@@ -102,19 +102,28 @@
                                             @endif
                                         </td>
                                         <td class="text-end text-nowrap">
-                                            <a href="{{ route('admin.users.edit', $user) }}"
-                                                class="btn btn-sm btn-outline-primary">Ubah</a>
-                                            @if ($user->id !== auth()->id())
-                                                <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
-                                                    class="d-inline"
-                                                    data-confirm-title="Hapus Akun Pengguna?"
-                                                    data-confirm="Pengguna {{ $user->name }} tidak akan bisa masuk ke panel lagi. Lanjutkan?"
-                                                    data-confirm-btn="Ya, Hapus">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
-                                                </form>
-                                            @endif
+                                            <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                <a href="{{ route('admin.users.edit', $user) }}"
+                                                    class="btn btn-icon btn-flush-dark btn-rounded flush-soft-hover"
+                                                    data-bs-toggle="tooltip" data-bs-placement="top" title="Ubah" aria-label="Ubah">
+                                                    <span class="icon"><span class="feather-icon"><i data-feather="edit-2"></i></span></span>
+                                                </a>
+                                                @if ($user->id !== auth()->id())
+                                                    <form action="{{ route('admin.users.destroy', $user) }}" method="POST"
+                                                        class="d-inline"
+                                                        data-confirm-title="Hapus Akun Pengguna?"
+                                                        data-confirm="Pengguna {{ $user->name }} tidak akan bisa masuk ke panel lagi. Lanjutkan?"
+                                                        data-confirm-btn="Ya, Hapus">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit"
+                                                            class="btn btn-icon btn-flush-dark btn-rounded flush-soft-hover del-button"
+                                                            data-bs-toggle="tooltip" data-bs-placement="top" title="Hapus" aria-label="Hapus">
+                                                            <span class="icon"><span class="feather-icon"><i data-feather="trash-2"></i></span></span>
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty

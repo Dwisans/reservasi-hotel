@@ -1,14 +1,14 @@
 @extends('admin.layouts.app')
 
-@section('title', 'Verifikasi Pembayaran — The Manuk')
+@section('title', 'Transaksi — The Manuk')
 
 @section('content')
     @php
         $filters = [
             '' => 'Semua',
             'pending' => 'Menunggu',
-            'success' => 'Disetujui',
-            'rejected' => 'Ditolak',
+            'success' => 'Berhasil',
+            'rejected' => 'Gagal / Ditolak',
         ];
         $methodLabels = [
             'va' => 'Virtual Account', 'qris' => 'QRIS', 'ewallet' => 'E-Wallet',
@@ -20,8 +20,8 @@
         <div class="hk-pg-header pt-7">
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-2">
                 <div>
-                    <h1 class="pg-title">Verifikasi Pembayaran Cash/Offline</h1>
-                    <p class="mb-0">Pembayaran yang dicatat staf (walk-in, cash di resepsionis). Periksa bukti jika ada, setujui atau tolak.</p>
+                    <h1 class="pg-title">Transaksi</h1>
+                    <p class="mb-0">Riwayat seluruh transaksi pembayaran tamu (gateway Midtrans, walk-in, check-in, dan check-out).</p>
                 </div>
             </div>
         </div>
@@ -51,7 +51,7 @@
                                     <th>Nominal</th>
                                     <th>Metode</th>
                                     <th>Tipe</th>
-                                    <th>Diunggah</th>
+                                    <th>Waktu</th>
                                     <th>Status</th>
                                     <th class="text-end">Aksi</th>
                                 </tr>
@@ -76,7 +76,7 @@
                                         <td class="fw-bold text-dark">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
                                         <td class="fs-7">{{ $methodLabels[$payment->payment_method] ?? $payment->payment_method }}</td>
                                         <td class="fs-7">
-                                            <span class="badge {{ $payment->payment_type === 'gateway' ? 'badge-soft-info' : 'badge-soft-secondary' }}">
+                                            <span class="badge {{ $payment->payment_type === 'gateway' ? 'badge-soft-indigo' : 'badge-soft-secondary' }}">
                                                 {{ $payment->payment_type === 'gateway' ? 'Gateway' : 'Manual' }}
                                             </span>
                                         </td>
@@ -108,7 +108,7 @@
                                 @empty
                                     <tr>
                                         <td colspan="8" class="text-center text-muted py-5">
-                                            Tidak ada pembayaran manual pada filter ini.
+                                            Belum ada transaksi pada filter ini.
                                         </td>
                                     </tr>
                                 @endforelse
@@ -138,7 +138,7 @@
                 <div class="modal-content">
                     <div class="modal-header">
                         <div>
-                            <h5 class="modal-title mb-1">Bukti Pembayaran</h5>
+                            <h5 class="modal-title mb-1">Detail Transaksi</h5>
                             <span class="fs-7 text-muted">
                                 <span class="font-monospace">{{ $booking?->booking_code }}</span> · {{ $booking?->customer_name }}
                             </span>
@@ -183,22 +183,28 @@
                             </div>
                         @endif
 
-                        <div class="border rounded bg-light d-flex align-items-center justify-content-center overflow-hidden"
-                            style="min-height:280px">
-                            @if (! $payment->proof_file)
-                                <span class="text-muted fs-7">Tidak ada bukti yang diunggah.</span>
-                            @elseif ($isImage)
-                                <img src="{{ route('staff.payments.proof', $payment) }}" alt="Bukti pembayaran {{ $booking?->booking_code }}"
-                                    class="img-fluid" style="max-height:420px">
-                            @else
-                                <iframe src="{{ route('staff.payments.proof', $payment) }}" title="Bukti pembayaran"
-                                    style="width:100%;height:420px;border:0"></iframe>
-                            @endif
-                        </div>
-
                         @if ($payment->proof_file)
+                            <div class="border rounded bg-light d-flex align-items-center justify-content-center overflow-hidden"
+                                style="min-height:280px">
+                                @if ($isImage)
+                                    <img src="{{ route('staff.payments.proof', $payment) }}" alt="Bukti pembayaran {{ $booking?->booking_code }}"
+                                        class="img-fluid" style="max-height:420px">
+                                @else
+                                    <iframe src="{{ route('staff.payments.proof', $payment) }}" title="Bukti pembayaran"
+                                        style="width:100%;height:420px;border:0"></iframe>
+                                @endif
+                            </div>
+
                             <a href="{{ route('staff.payments.proof', $payment) }}" target="_blank"
                                 class="fs-7 d-inline-block mt-2">Buka bukti di tab baru &rarr;</a>
+                        @elseif ($payment->payment_type === 'gateway')
+                            <div class="border rounded p-3 bg-light fs-7 text-muted">
+                                Transaksi diproses otomatis melalui payment gateway Midtrans.
+                            </div>
+                        @else
+                            <div class="border rounded p-3 bg-light fs-7 text-muted">
+                                Transaksi dicatat langsung di resepsionis (tanpa unggah berkas bukti).
+                            </div>
                         @endif
 
                         @if ($payment->payment_type === 'manual' && $payment->status === 'pending')

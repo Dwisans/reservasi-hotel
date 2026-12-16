@@ -91,7 +91,7 @@
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     @if (! $canMutate)
-                        <span class="badge badge-soft-info py-2 px-3 fs-8">
+                        <span class="badge badge-soft-indigo py-2 px-3 fs-8">
                             Mode Pantau (Resepsionis)
                         </span>
                     @endif
@@ -168,7 +168,7 @@
                         <span class="text-muted">&rarr;</span>
                         <span class="badge badge-soft-warning">2. Kotor (Pasca Check-out)</span>
                         <span class="text-muted">&rarr;</span>
-                        <span class="badge badge-soft-info">3. Sedang Dibersihkan</span>
+                        <span class="badge badge-soft-indigo">3. Sedang Dibersihkan</span>
                         <span class="text-muted">&rarr;</span>
                         <span class="badge badge-soft-success">4. Siap Disewakan</span>
                     </div>
@@ -244,19 +244,19 @@
                                                 @endif
                                             </div>
                                         @elseif ($room->status === 'cleaning')
-                                            <div class="bg-info bg-opacity-10 rounded p-2 mb-2 fs-8 text-dark">
+                                            <div class="bg-indigo-light-5 rounded p-2 mb-2 fs-8 text-dark">
                                                 <span class="fw-medium">Sedang Dibersihkan</span> — tandai siap disewakan setelah pengecekan selesai.
                                             </div>
                                         @elseif ($room->status === 'available')
-                                            <div class="bg-success bg-opacity-10 rounded p-2 mb-2 fs-8 text-success">
+                                            <div class="bg-success-light-5 rounded p-2 mb-2 fs-8 text-success">
                                                 <span class="fw-medium">Siap Disewakan</span> — kamar tampil &amp; tersedia di katalog publik.
                                             </div>
                                         @elseif ($room->status === 'dirty')
-                                            <div class="bg-warning bg-opacity-10 rounded p-2 mb-2 fs-8 text-dark">
+                                            <div class="bg-warning-light-5 rounded p-2 mb-2 fs-8 text-dark">
                                                 <span class="fw-medium">Menunggu Dibersihkan</span> — perlu pembersihan sebelum disewakan kembali.
                                             </div>
                                         @elseif ($room->status === 'maintenance')
-                                            <div class="bg-danger bg-opacity-10 rounded p-2 mb-2 fs-8 text-danger">
+                                            <div class="bg-danger-light-5 rounded p-2 mb-2 fs-8 text-danger">
                                                 <span class="fw-medium">Dalam Perbaikan</span> — sementara tidak dijual.
                                             </div>
                                         @endif

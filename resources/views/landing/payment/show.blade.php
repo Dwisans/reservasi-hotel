@@ -194,8 +194,7 @@
                                 </div>
                             @elseif ($booking->status === 'waiting_verification')
                                 <div class="alert alert-info fs-14">
-                                    Bukti pembayaran sudah diterima dan sedang diverifikasi staf. Anda akan menerima
-                                    notifikasi setelah pembayaran disetujui.
+                                    Pembayaran sedang dalam pemeriksaan staf. Silakan periksa kembali status reservasi Anda secara berkala.
                                 </div>
                             @elseif ($booking->status === 'cancellation_requested')
                                 <div class="alert alert-warning fs-14">

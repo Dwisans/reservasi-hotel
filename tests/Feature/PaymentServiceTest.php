@@ -360,6 +360,39 @@ class PaymentServiceTest extends TestCase
         $this->assertNull($this->booking->expires_at);
     }
 
+    public function test_status_api_403_fallback_menggunakan_snap_token_yang_sudah_succeed(): void
+    {
+        config([
+            'booking.midtrans_server_key' => 'test-key',
+            'booking.midtrans_is_production' => false,
+        ]);
+
+        $payment = $this->booking->payments()->create([
+            'payment_type' => Payment::TYPE_GATEWAY,
+            'payment_method' => Payment::METHOD_QRIS,
+            'amount' => $this->booking->total_amount,
+            'status' => Payment::STATUS_PENDING,
+            'snap_token' => 'snap-tok-409',
+            'snap_order_id' => $this->booking->booking_code,
+        ]);
+
+        Http::fake([
+            '*/v2/'.$this->booking->booking_code.'/status' => Http::response(['error' => 'Access denied'], 403),
+            'https://app.sandbox.midtrans.com/snap/v1/transactions/snap-tok-409' => Http::response([
+                'error_messages' => ['transaction has been succeed'],
+                'locale' => 'en',
+            ], 409),
+        ]);
+
+        $this->assertTrue($this->payments->checkAndUpdateGatewayStatus($this->booking));
+
+        $this->assertSame(Payment::STATUS_SUCCESS, $payment->refresh()->status);
+        $this->assertSame(Payment::METHOD_QRIS, $payment->payment_method);
+        $this->assertSame(Booking::STATUS_CONFIRMED, $this->booking->refresh()->status);
+        $this->assertSame(Booking::PAYMENT_PAID, $this->booking->payment_status);
+        $this->assertNull($this->booking->expires_at);
+    }
+
     /**
      * Payload Midtrans lengkap dengan signature sha512 yang valid.
      *

@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\SendPaymentReminderJob;
 use App\Models\Booking;
 use App\Models\BookingDetail;
 use App\Models\DailyOccupancySummary;
+use App\Models\Payment;
 use App\Models\Room;
 use App\Models\RoomStatusLog;
 use App\Models\RoomType;
@@ -13,10 +13,10 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** Scheduler Fase 6: reminder H-1, ringkasan harian, reset housekeeping. */
+/** Scheduler harian: auto-expire, ringkasan harian, reset housekeeping. */
 class SchedulerCommandsTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,18 +40,42 @@ class SchedulerCommandsTest extends TestCase
         ]);
     }
 
-    public function test_reminder_h1_menjadwalkan_job_untuk_check_in_besok(): void
+    public function test_auto_expire_mengonfirmasi_booking_yang_sudah_lunas_di_midtrans_sebelum_kedaluwarsa(): void
     {
-        Queue::fake();
-
-        $tomorrow = $this->booking([
-            'check_in_date' => now()->addDay()->toDateString(),
-            'check_out_date' => now()->addDays(2)->toDateString(),
+        config([
+            'booking.midtrans_server_key' => 'test-key',
+            'booking.midtrans_is_production' => false,
         ]);
 
-        $this->artisan('booking:reminder-h1')->assertSuccessful();
+        $booking = $this->booking([
+            'payment_status' => Booking::PAYMENT_UNPAID,
+            'expires_at' => now()->subMinutes(10),
+        ], Booking::STATUS_PENDING_PAYMENT);
 
-        Queue::assertPushed(SendPaymentReminderJob::class, fn ($job) => $job->bookingId === $tomorrow->id);
+        $payment = $booking->payments()->create([
+            'payment_type' => Payment::TYPE_GATEWAY,
+            'payment_method' => Payment::METHOD_VA,
+            'amount' => $booking->total_amount,
+            'status' => Payment::STATUS_PENDING,
+            'snap_token' => 'snap-expire-check',
+            'snap_order_id' => $booking->booking_code,
+        ]);
+
+        Http::fake([
+            '*/v2/'.$booking->booking_code.'/status' => Http::response([
+                'order_id' => $booking->booking_code,
+                'status_code' => '200',
+                'gross_amount' => number_format((float) $booking->total_amount, 2, '.', ''),
+                'transaction_status' => 'settlement',
+                'transaction_id' => 'trx-before-expire',
+                'payment_type' => 'bank_transfer',
+            ], 200),
+        ]);
+
+        $this->artisan('booking:auto-expire')->assertSuccessful();
+
+        $this->assertSame(Booking::STATUS_CONFIRMED, $booking->fresh()->status);
+        $this->assertSame(Payment::STATUS_SUCCESS, $payment->fresh()->status);
     }
 
     public function test_ringkasan_harian_tersimpan_di_daily_occupancy_summaries(): void
@@ -91,13 +115,13 @@ class SchedulerCommandsTest extends TestCase
         $this->assertSame(1, RoomStatusLog::where('room_id', $this->room->id)->count());
     }
 
-    public function test_schedule_list_menampilkan_empat_command(): void
+    public function test_schedule_list_menampilkan_tiga_command(): void
     {
         Artisan::call('schedule:list');
         $output = Artisan::output();
 
         $this->assertStringContainsString('booking:auto-expire', $output);
-        $this->assertStringContainsString('booking:reminder-h1', $output);
+        $this->assertStringNotContainsString('booking:reminder-h1', $output);
         $this->assertStringContainsString('report:daily-summary', $output);
         $this->assertStringContainsString('housekeeping:daily-reset', $output);
     }

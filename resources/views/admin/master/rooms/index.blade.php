@@ -77,15 +77,25 @@
                                         <td><x-status-badge :status="$room->status" /></td>
                                         <td class="fs-7 text-muted">{{ \Illuminate\Support\Str::limit($room->notes, 50) ?: '—' }}</td>
                                         <td class="text-end text-nowrap">
-                                            <a href="{{ route('admin.rooms.edit', $room) }}" class="btn btn-sm btn-outline-primary">Ubah</a>
-                                            <form action="{{ route('admin.rooms.destroy', $room) }}" method="POST" class="d-inline"
-                                                data-confirm-title="Hapus Unit Kamar?"
-                                                data-confirm="Kamar {{ $room->room_number }} akan dihapus dari daftar unit. Lanjutkan?"
-                                                data-confirm-btn="Ya, Hapus">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">Hapus</button>
-                                            </form>
+                                            <div class="d-inline-flex align-items-center justify-content-end gap-1">
+                                                <a href="{{ route('admin.rooms.edit', $room) }}"
+                                                    class="btn btn-icon btn-flush-dark btn-rounded flush-soft-hover"
+                                                    data-bs-toggle="tooltip" data-bs-placement="top" title="Ubah" aria-label="Ubah">
+                                                    <span class="icon"><span class="feather-icon"><i data-feather="edit-2"></i></span></span>
+                                                </a>
+                                                <form action="{{ route('admin.rooms.destroy', $room) }}" method="POST" class="d-inline"
+                                                    data-confirm-title="Hapus Unit Kamar?"
+                                                    data-confirm="Kamar {{ $room->room_number }} akan dihapus dari daftar unit. Lanjutkan?"
+                                                    data-confirm-btn="Ya, Hapus">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit"
+                                                        class="btn btn-icon btn-flush-dark btn-rounded flush-soft-hover del-button"
+                                                        data-bs-toggle="tooltip" data-bs-placement="top" title="Hapus" aria-label="Hapus">
+                                                        <span class="icon"><span class="feather-icon"><i data-feather="trash-2"></i></span></span>
+                                                    </button>
+                                                </form>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty
