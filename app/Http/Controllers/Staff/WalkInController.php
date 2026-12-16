@@ -14,6 +14,7 @@ use App\Services\BookingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -69,7 +70,7 @@ class WalkInController extends Controller
                         'payment_method' => $data['payment_method'],
                         'amount' => $amount,
                         'status' => Payment::STATUS_SUCCESS,
-                        'verified_by' => auth()->id(),
+                        'verified_by' => Auth::id(),
                         'verified_at' => now(),
                         'notes' => 'Pembayaran walk-in di resepsionis.',
                     ]);

@@ -12,6 +12,7 @@ use App\Services\AvailabilityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -85,7 +86,7 @@ class HousekeepingController extends Controller
             $summary[$key] = (int) ($counts[$key] ?? 0);
         }
 
-        $canMutate = in_array(auth()->user()?->role, [User::ROLE_ADMIN, User::ROLE_HOUSEKEEPING], true);
+        $canMutate = in_array(Auth::user()?->role, [User::ROLE_ADMIN, User::ROLE_HOUSEKEEPING], true);
 
         return view('admin.housekeeping.room-board', [
             'roomsByFloor' => $rooms->groupBy('floor'),

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -75,7 +76,7 @@ class UserController extends Controller
         $data = $this->validated($request, $user, true);
 
         // Admin tidak boleh mengunci dirinya sendiri.
-        if ($user->id === auth()->id()) {
+        if ($user->id === Auth::id()) {
             $data['role'] = User::ROLE_ADMIN;
             $data['is_active'] = true;
         }
@@ -93,7 +94,7 @@ class UserController extends Controller
 
     public function destroy(User $user): RedirectResponse
     {
-        if ($user->id === auth()->id()) {
+        if ($user->id === Auth::id()) {
             return back()->with('error', 'Anda tidak dapat menghapus akun yang sedang digunakan.');
         }
 

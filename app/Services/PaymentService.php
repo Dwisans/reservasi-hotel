@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\InvalidWebhookSignatureException;
 use App\Models\Booking;
 use App\Models\Payment;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -54,7 +55,7 @@ class PaymentService
             }
 
             $booking = Booking::whereKey($payment->booking_id)->lockForUpdate()->firstOrFail();
-            $staffId = $byUserId ?? auth()->id();
+            $staffId = $byUserId ?? Auth::id();
             $oldStatus = $booking->status;
 
             if ($decision === 'approve') {

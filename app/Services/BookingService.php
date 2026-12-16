@@ -18,6 +18,7 @@ use App\Models\RoomType;
 use App\Models\Voucher;
 use App\Models\VoucherUsage;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -99,8 +100,8 @@ class BookingService
 
             // Kamar fisik langsung ditempati agar tidak terpilih walk-in lain.
             $room->update(['status' => Room::STATUS_OCCUPIED]);
-            if (auth()->id() !== null) {
-                $this->logRoomStatus($room, Room::STATUS_AVAILABLE, Room::STATUS_OCCUPIED, (int) auth()->id(), 'Walk-in check-in.');
+            if (Auth::id() !== null) {
+                $this->logRoomStatus($room, Room::STATUS_AVAILABLE, Room::STATUS_OCCUPIED, (int) Auth::id(), 'Walk-in check-in.');
             }
 
             return $booking;
@@ -244,7 +245,7 @@ class BookingService
                 'new_check_in' => $newIn,
                 'new_check_out' => $newOut,
                 'price_difference' => round($newTotal - $oldTotal, 2),
-                'requested_by' => $requestedBy ?? (int) auth()->id(),
+                'requested_by' => $requestedBy ?? (int) Auth::id(),
             ]);
 
             $oldStatus = $booking->status;
@@ -783,7 +784,7 @@ class BookingService
                 throw new InvalidArgumentException('Kamar sudah dipakai booking lain pada tanggal tersebut.');
             }
 
-            $staffId = $byUserId ?? auth()->id();
+            $staffId = $byUserId ?? Auth::id();
 
             if ($staffId === null) {
                 throw new InvalidArgumentException('Check-in harus dicatat oleh staf.');
@@ -889,7 +890,7 @@ class BookingService
                 throw new InvalidArgumentException('Check-out hanya untuk tamu yang sedang menginap.');
             }
 
-            $staffId = $byUserId ?? auth()->id();
+            $staffId = $byUserId ?? Auth::id();
 
             if ($staffId === null) {
                 throw new InvalidArgumentException('Check-out harus dicatat oleh staf.');

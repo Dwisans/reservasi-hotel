@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -21,7 +22,7 @@ class AdminController extends Controller
 {
     public function index(): View
     {
-        $user = auth()->user();
+        $user = Auth::user();
         $today = Carbon::today();
         $todayStr = $today->toDateString();
         $isHousekeeping = $user?->role === User::ROLE_HOUSEKEEPING;
