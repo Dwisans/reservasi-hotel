@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\Amenity;
-use App\Models\Room;
 use App\Models\RoomType;
 use App\Services\AvailabilityService;
 use App\Services\PricingService;
