@@ -441,10 +441,10 @@ class StaffOperationsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.reports.index'))
             ->assertOk()
-            ->assertSee('ADR (Rata-rata Tarif/Malam)')
-            ->assertSee('RevPAR (Per Unit Tersedia)')
-            ->assertSee('Struktur Pendapatan')
+            ->assertSee('Nota Keuangan Periode')
+            ->assertSee('Keuntungan Bersih')
             ->assertSee('Pengembalian Dana Selesai')
+            ->assertSee('Tipe Kamar Terlaris')
             ->assertSee('Kanal Pemesanan');
     }
 
