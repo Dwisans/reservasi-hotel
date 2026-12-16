@@ -434,9 +434,9 @@ class StaffOperationsTest extends TestCase
             ->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Kas Bersih Hari Ini')
-            ->assertSee('Okupansi Hari Ini')
-            ->assertSee('Perlu Tindakan')
-            ->assertDontSee('Performa Kategori Kamar');
+            ->assertSee('Kamar Terisi Hari Ini')
+            ->assertSee('Tipe Kamar Terlaris (Bulan Ini)')
+            ->assertSee('Perlu Tindakan');
 
         $this->actingAs($admin)
             ->get(route('admin.reports.index'))

@@ -88,7 +88,7 @@
                                 </div>
                                 @if ($isAdmin)
                                     <a href="{{ route('admin.reports.index') }}" class="fs-8 link-primary d-inline-block mt-2">
-                                        Detail laporan &amp; ADR &rarr;
+                                        Nota Keuangan &rarr;
                                     </a>
                                 @endif
                             </div>
@@ -100,20 +100,22 @@
                             <div class="card-body py-3">
                                 <div class="d-flex justify-content-between align-items-start">
                                     <div>
-                                        <span class="fs-7 text-muted fw-medium d-block">Okupansi Hari Ini</span>
-                                        <div class="fs-3 fw-bold text-dark mt-1">{{ $stats['occupancy_today'] }}%</div>
+                                        <span class="fs-7 text-muted fw-medium d-block">Kamar Terisi Hari Ini</span>
+                                        <div class="fs-3 fw-bold text-dark mt-1">
+                                            {{ $stats['occupied_rooms'] ?? 0 }}
+                                            <span class="fs-6 fw-normal text-muted">/ {{ $stats['total_rooms'] ?? array_sum($roomSummary) }} unit</span>
+                                        </div>
                                         <div class="fs-8 text-muted mt-1">
-                                            {{ $stats['occupied_rooms'] ?? 0 }} / {{ $stats['total_rooms'] ?? array_sum($roomSummary) }} kamar terisi
+                                            {{ $roomSummary['available'] ?? 0 }} unit siap disewakan
                                         </div>
                                     </div>
                                     <div class="avatar avatar-icon avatar-sm avatar-soft-primary avatar-rounded">
-                                        <span class="initial-wrap"><span class="feather-icon"><i data-feather="pie-chart"></i></span></span>
+                                        <span class="initial-wrap"><span class="feather-icon"><i data-feather="home"></i></span></span>
                                     </div>
                                 </div>
-                                <div class="progress progress-bar-rounded progress-bar-xs mt-2">
-                                    <div class="progress-bar bg-primary" role="progressbar"
-                                        style="width: {{ min(100, (float) $stats['occupancy_today']) }}%"></div>
-                                </div>
+                                <a href="{{ route('staff.housekeeping.index') }}" class="fs-8 link-primary d-inline-block mt-2">
+                                    Status Kamar &rarr;
+                                </a>
                             </div>
                         </div>
                     </div>
@@ -289,17 +291,24 @@
             </div>
 
             @unless ($isHousekeeping)
-                {{-- Baris Utama: Tren Kas 7 Hari + Reservasi Terbaru --}}
+                {{-- Baris Utama: Arus Kas & Kamar Terlaris + Reservasi Terbaru --}}
                 <div class="row g-3">
                     <div class="col-12 col-xl-6">
                         <div class="card card-border mb-0 h-100">
                             <div class="card-header card-header-action py-3">
                                 <div>
-                                    <h6 class="mb-0">Tren Kas Bersih 7 Hari</h6>
-                                    <span class="fs-8 text-muted">Pembayaran masuk dikurangi refund selesai</span>
+                                    <h6 class="mb-0">Arus Kas &amp; Tren 7 Hari</h6>
+                                    <span class="fs-8 text-muted">
+                                        Keuntungan bersih bulan ini:
+                                        <strong class="text-success">Rp {{ number_format($monthSummary['net_cash_total'] ?? 0, 0, ',', '.') }}</strong>
+                                        (Masuk Rp {{ number_format($monthSummary['cash_inflow_total'] ?? 0, 0, ',', '.') }}
+                                        @if (($monthSummary['refund_completed_total'] ?? 0) > 0)
+                                            &minus; Refund Rp {{ number_format($monthSummary['refund_completed_total'], 0, ',', '.') }}
+                                        @endif)
+                                    </span>
                                 </div>
                                 @if ($isAdmin)
-                                    <a href="{{ route('admin.reports.index') }}" class="fs-8 link-primary">Laporan Lengkap &rarr;</a>
+                                    <a href="{{ route('admin.reports.index') }}" class="fs-8 link-primary">Nota Lengkap &rarr;</a>
                                 @endif
                             </div>
                             <div class="card-body">
@@ -308,9 +317,49 @@
                         </div>
                     </div>
 
-                    <div class="col-12 col-xl-6">
-                        <div class="card card-border mb-0 h-100">
-                            <div class="card-header card-header-action py-3">
+                    <div class="col-12 col-xl-6 d-flex flex-column gap-3">
+                        <div class="card card-border mb-0">
+                            <div class="card-header card-header-action py-2">
+                                <h6 class="mb-0">Tipe Kamar Terlaris (Bulan Ini)</h6>
+                                @if ($isAdmin)
+                                    <a href="{{ route('admin.reports.index', ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->endOfMonth()->toDateString()]) }}" class="fs-8 link-primary">
+                                        Detail Terlaris &rarr;
+                                    </a>
+                                @endif
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-sm table-hover mb-0 align-middle">
+                                        <tbody>
+                                            @forelse ($topRoomTypes ?? [] as $row)
+                                                <tr>
+                                                    <td class="fw-medium text-dark fs-7">
+                                                        @if ($loop->first)
+                                                            <span class="badge badge-soft-warning me-1">#1</span>
+                                                        @endif
+                                                        {{ $row['room_type'] }}
+                                                    </td>
+                                                    <td class="text-center fs-8 text-muted">{{ $row['room_nights'] }} malam</td>
+                                                    <td class="text-center">
+                                                        <span class="badge badge-soft-primary">{{ $row['share_pct'] ?? 0 }}%</span>
+                                                    </td>
+                                                    <td class="text-end fw-bold text-dark fs-7">
+                                                        Rp {{ number_format($row['revenue'], 0, ',', '.') }}
+                                                    </td>
+                                                </tr>
+                                            @empty
+                                                <tr>
+                                                    <td colspan="4" class="text-center text-muted py-3 fs-7">Belum ada kamar terjual bulan ini.</td>
+                                                </tr>
+                                            @endforelse
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card card-border mb-0 flex-fill">
+                            <div class="card-header card-header-action py-2">
                                 <h6 class="mb-0">Reservasi Terbaru</h6>
                                 <a href="{{ route('staff.front-desk.index', ['tab' => 'reservations']) }}" class="fs-8 link-primary">
                                     Semua Reservasi &rarr;
@@ -344,7 +393,7 @@
                                                 </tr>
                                             @empty
                                                 <tr>
-                                                    <td colspan="3" class="text-center text-muted py-5">Belum ada reservasi terbaru.</td>
+                                                    <td colspan="3" class="text-center text-muted py-4">Belum ada reservasi terbaru.</td>
                                                 </tr>
                                             @endforelse
                                         </tbody>

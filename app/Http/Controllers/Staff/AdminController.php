@@ -8,6 +8,7 @@ use App\Models\Cancellation;
 use App\Models\Payment;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\ReportService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ use Illuminate\View\View;
  */
 class AdminController extends Controller
 {
-    public function index(): View
+    public function index(ReportService $reports): View
     {
         $user = Auth::user();
         $today = Carbon::today();
@@ -70,13 +71,21 @@ class AdminController extends Controller
         ];
 
         $revenueTrend = $isHousekeeping ? ['labels' => [], 'values' => []] : $this->revenueTrend();
-        $recentBookings = $isHousekeeping ? collect() : Booking::with('details.roomType')->latest()->limit(6)->get();
+        $recentBookings = $isHousekeeping ? collect() : Booking::with('details.roomType')->latest()->limit(5)->get();
+        $monthSummary = $isHousekeeping ? [] : $reports->summary($today->copy()->startOfMonth(), $today);
+        $topRoomTypes = $isHousekeeping ? [] : array_slice(
+            $reports->revenueByRoomType($today->copy()->startOfMonth(), $today->copy()->endOfMonth()),
+            0,
+            4
+        );
 
         return view('admin.dashboard', [
             'stats' => $stats,
             'roomSummary' => $roomSummary,
             'revenueTrend' => $revenueTrend,
             'recentBookings' => $recentBookings,
+            'monthSummary' => $monthSummary,
+            'topRoomTypes' => $topRoomTypes,
             'pendingCancellations' => $pendingCancellations,
             'isHousekeeping' => $isHousekeeping,
         ]);
