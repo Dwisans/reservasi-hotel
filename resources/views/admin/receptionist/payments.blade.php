@@ -62,24 +62,7 @@
                                         $latestReschedule = $payment->booking?->reschedules?->sortByDesc('id')->first();
                                     @endphp
                                     <tr>
-                                        <td class="fs-7 text-dark">
-                                            <div class="font-monospace">{{ $payment->booking?->booking_code ?? '-' }}</div>
-                                            @if ($latestReschedule)
-                                                @php
-                                                    $diff = (float) $latestReschedule->price_difference;
-                                                @endphp
-                                                <div class="mt-1">
-                                                    <span class="badge badge-soft-indigo"
-                                                        data-bs-toggle="tooltip"
-                                                        title="Jadwal diubah ke {{ $latestReschedule->new_check_in->translatedFormat('d M') }}–{{ $latestReschedule->new_check_out->translatedFormat('d M Y') }} (selisih {{ $diff >= 0 ? '+' : '-' }}Rp {{ number_format(abs($diff), 0, ',', '.') }})">
-                                                        Reschedule
-                                                    </span>
-                                                </div>
-                                                <div class="fs-8 text-muted mt-1">
-                                                    Tagihan akhir: Rp {{ number_format((float) $payment->booking->total_amount, 0, ',', '.') }}
-                                                </div>
-                                            @endif
-                                        </td>
+                                        <td class="fs-7 font-monospace text-dark text-nowrap">{{ $payment->booking?->booking_code ?? '-' }}</td>
                                         <td>
                                             <div class="media align-items-center">
                                                 <div class="media-head me-2">
@@ -93,7 +76,14 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="fw-bold text-dark">Rp {{ number_format($payment->amount, 0, ',', '.') }}</td>
+                                        <td class="text-nowrap">
+                                            <div class="fw-bold text-dark">Rp {{ number_format($payment->amount, 0, ',', '.') }}</div>
+                                            @if ($latestReschedule)
+                                                <div class="fs-8 text-muted">
+                                                    Tagihan akhir: Rp {{ number_format((float) $payment->booking->total_amount, 0, ',', '.') }}
+                                                </div>
+                                            @endif
+                                        </td>
                                         <td class="fs-7">{{ $methodLabels[$payment->payment_method] ?? $payment->payment_method }}</td>
                                         <td class="fs-7">
                                             <span class="badge {{ $payment->payment_type === 'gateway' ? 'badge-soft-indigo' : 'badge-soft-secondary' }}">
@@ -101,7 +91,21 @@
                                             </span>
                                         </td>
                                         <td class="fs-7 text-muted">{{ $payment->created_at->translatedFormat('d M Y H:i') }}</td>
-                                        <td><x-status-badge :status="$payment->status" /></td>
+                                        <td>
+                                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                                <x-status-badge :status="$payment->status" />
+                                                @if ($latestReschedule)
+                                                    @php
+                                                        $diff = (float) $latestReschedule->price_difference;
+                                                    @endphp
+                                                    <span class="badge badge-soft-indigo"
+                                                        data-bs-toggle="tooltip"
+                                                        title="Jadwal diubah ke {{ $latestReschedule->new_check_in->translatedFormat('d M') }}–{{ $latestReschedule->new_check_out->translatedFormat('d M Y') }} (selisih {{ $diff >= 0 ? '+' : '-' }}Rp {{ number_format(abs($diff), 0, ',', '.') }})">
+                                                        Reschedule
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        </td>
                                         <td class="text-end text-nowrap">
                                             @if ($payment->payment_type === 'manual' && $payment->status === 'pending')
                                                 <button type="button" class="btn btn-sm btn-primary"
