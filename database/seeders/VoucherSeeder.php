@@ -12,6 +12,12 @@ class VoucherSeeder extends Seeder
     {
         $vouchers = [
             [
+                'code' => 'STAYCATION10', 'type' => Voucher::TYPE_PERCENT, 'value' => 10,
+                'min_spend' => 0, 'max_discount' => null,
+                'start_date' => '2026-12-01', 'end_date' => '2027-12-31',
+                'quota' => 100,
+            ],
+            [
                 'code' => 'NATARU25', 'type' => Voucher::TYPE_PERCENT, 'value' => 25,
                 'min_spend' => 1000000, 'max_discount' => 500000,
                 'start_date' => '2026-12-01', 'end_date' => '2027-01-31',

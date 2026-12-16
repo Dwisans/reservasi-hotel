@@ -625,7 +625,7 @@ CREATE TABLE `reviews` (
   KEY `reviews_user_id_foreign` (`user_id`),
   CONSTRAINT `reviews_booking_id_foreign` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`id`) ON DELETE SET NULL,
   CONSTRAINT `reviews_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -634,7 +634,7 @@ CREATE TABLE `reviews` (
 
 LOCK TABLES `reviews` WRITE;
 /*!40000 ALTER TABLE `reviews` DISABLE KEYS */;
-INSERT INTO `reviews` VALUES (1,NULL,NULL,'Andi Pratama','Suite Room',5,'Kamar Suite sangat luas, bersih, dan tenang. Kolam renang outdoor dan area kafenya nyaman untuk bersantai bersama keluarga.',1,'2026-12-01 15:56:34','2026-12-01 15:56:34'),(2,NULL,NULL,'Siti Rahmawati','Deluxe Room',5,'Proses check-in cepat dan ramah oleh resepsionis 24 jam. Wi-Fi kencang di seluruh ruangan, cocok sekali untuk perjalanan dinas.',1,'2026-12-05 15:56:34','2026-12-05 15:56:34'),(3,NULL,NULL,'Budi Santoso','Family Room',5,'Menginap 2 malam di Family Room bersama anak-anak. Kamar rapi, AC dingin, parkir luas dan aman dengan penjagaan 24 jam.',1,'2026-12-08 15:56:34','2026-12-08 15:56:34'),(4,NULL,NULL,'Dewi Lestari','Standard Room',4,'Harga transparan sesuai yang tertera di website tanpa biaya tersembunyi. Lokasi strategis di pusat kota dan suasana lounge sangat estetik.',1,'2026-12-11 15:56:34','2026-12-11 15:56:34'),(5,NULL,NULL,'Rizky Mahendra','Deluxe Room',5,'Fasilitas indoor dan outdoor terawat dengan baik, mulai dari fitness center hingga area santai terbuka. Pasti kembali lagi ke The Manuk.',1,'2026-12-13 15:56:34','2026-12-13 15:56:34');
+INSERT INTO `reviews` VALUES (1,NULL,NULL,'Andi Pratama','Suite Room',5,'Kamar Suite sangat luas, bersih, dan tenang. Kolam renang outdoor dan area kafenya nyaman untuk bersantai bersama keluarga.',1,'2026-12-01 15:56:34','2026-12-01 15:56:34'),(2,NULL,NULL,'Siti Rahmawati','Deluxe Room',5,'Proses check-in cepat dan ramah oleh resepsionis 24 jam. Wi-Fi kencang di seluruh ruangan, cocok sekali untuk perjalanan dinas.',1,'2026-12-05 15:56:34','2026-12-05 15:56:34'),(3,NULL,NULL,'Budi Santoso','Family Room',5,'Menginap 2 malam di Family Room bersama anak-anak. Kamar rapi, AC dingin, parkir luas dan aman dengan penjagaan 24 jam.',1,'2026-12-08 15:56:34','2026-12-08 15:56:34'),(4,NULL,NULL,'Dewi Lestari','Standard Room',4,'Harga transparan sesuai yang tertera di website tanpa biaya tersembunyi. Lokasi strategis di pusat kota dan suasana lounge sangat estetik.',1,'2026-12-11 15:56:34','2026-12-11 15:56:34'),(5,NULL,NULL,'Rizky Mahendra','Deluxe Room',5,'Fasilitas indoor dan outdoor terawat dengan baik, mulai dari fitness center hingga area santai terbuka. Pasti kembali lagi ke The Manuk.',1,'2026-12-13 15:56:34','2026-12-13 15:56:34'),(8,NULL,NULL,'mas adam','Pengunjung The Manuk',5,'tempatnya atis',1,'2026-12-16 06:00:18','2026-12-16 06:00:18');
 /*!40000 ALTER TABLE `reviews` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -716,7 +716,7 @@ CREATE TABLE `room_type_images` (
   PRIMARY KEY (`id`),
   KEY `room_type_images_room_type_id_foreign` (`room_type_id`),
   CONSTRAINT `room_type_images_room_type_id_foreign` FOREIGN KEY (`room_type_id`) REFERENCES `room_types` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=34 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -725,6 +725,7 @@ CREATE TABLE `room_type_images` (
 
 LOCK TABLES `room_type_images` WRITE;
 /*!40000 ALTER TABLE `room_type_images` DISABLE KEYS */;
+INSERT INTO `room_type_images` VALUES (1,2,'room-types/7EE738hAHcATgeYM0ADqEnq8jiwqxGHa1Ji8pAbL.jpg',1,0,'2026-12-16 06:55:05','2026-12-16 06:55:05'),(2,1,'landing/images/hotel/standard-room/kamar-1-utama.webp',1,0,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(3,1,'landing/images/hotel/standard-room/kamar-1-balkon.webp',0,1,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(4,1,'landing/images/hotel/standard-room/kamar-1-mandi.webp',0,2,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(5,1,'landing/images/hotel/standard-room/kamar-1-masuk.webp',0,3,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(6,1,'landing/images/hotel/standard-room/kamar-2-utama.webp',0,4,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(7,1,'landing/images/hotel/standard-room/kamar-2-balkon.webp',0,5,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(8,1,'landing/images/hotel/standard-room/kamar-2-mandi.webp',0,6,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(9,1,'landing/images/hotel/standard-room/kamar-2-masuk.webp',0,7,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(10,2,'landing/images/hotel/deluxe-room/kamar-1-utama.webp',0,0,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(11,2,'landing/images/hotel/deluxe-room/kamar-1-balkon.webp',0,1,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(12,2,'landing/images/hotel/deluxe-room/kamar-1-mandi.webp',0,2,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(13,2,'landing/images/hotel/deluxe-room/kamar-1-masuk.webp',0,3,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(14,2,'landing/images/hotel/deluxe-room/kamar-2-utama.webp',0,4,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(15,2,'landing/images/hotel/deluxe-room/kamar-2-balkon.webp',0,5,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(16,2,'landing/images/hotel/deluxe-room/kamar-2-mandi.webp',0,6,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(17,2,'landing/images/hotel/deluxe-room/kamar-2-masuk.webp',0,7,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(18,3,'landing/images/hotel/family-room/kamar-1-utama.webp',1,0,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(19,3,'landing/images/hotel/family-room/kamar-1-balkon.webp',0,1,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(20,3,'landing/images/hotel/family-room/kamar-1-mandi.webp',0,2,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(21,3,'landing/images/hotel/family-room/kamar-1-masuk.webp',0,3,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(22,3,'landing/images/hotel/family-room/kamar-2-utama.webp',0,4,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(23,3,'landing/images/hotel/family-room/kamar-2-balkon.webp',0,5,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(24,3,'landing/images/hotel/family-room/kamar-2-mandi.webp',0,6,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(25,3,'landing/images/hotel/family-room/kamar-2-masuk.webp',0,7,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(26,4,'landing/images/hotel/suite-room/kamar-1-utama.webp',1,0,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(27,4,'landing/images/hotel/suite-room/kamar-1-balkon.webp',0,1,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(28,4,'landing/images/hotel/suite-room/kamar-1-mandi.webp',0,2,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(29,4,'landing/images/hotel/suite-room/kamar-1-masuk.webp',0,3,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(30,4,'landing/images/hotel/suite-room/kamar-2-utama.webp',0,4,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(31,4,'landing/images/hotel/suite-room/kamar-2-balkon.webp',0,5,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(32,4,'landing/images/hotel/suite-room/kamar-2-mandi.webp',0,6,'2026-12-16 07:05:48','2026-12-16 07:05:48'),(33,4,'landing/images/hotel/suite-room/kamar-2-masuk.webp',0,7,'2026-12-16 07:05:48','2026-12-16 07:05:48');
 /*!40000 ALTER TABLE `room_type_images` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -792,7 +793,7 @@ CREATE TABLE `rooms` (
 
 LOCK TABLES `rooms` WRITE;
 /*!40000 ALTER TABLE `rooms` DISABLE KEYS */;
-INSERT INTO `rooms` VALUES (1,1,'101',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(2,1,'102',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(3,1,'103',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(4,1,'104',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(5,2,'201',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(6,2,'202',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(7,2,'203',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(8,2,'204',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(9,3,'301',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(10,3,'302',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(11,3,'303',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(12,3,'304',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(13,4,'401',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(14,4,'402',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(15,4,'403',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(16,4,'404',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39');
+INSERT INTO `rooms` VALUES (1,1,'101',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 06:15:33'),(2,1,'102',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 07:35:06'),(3,1,'103',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(4,1,'104',1,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(5,2,'201',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(6,2,'202',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(7,2,'203',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(8,2,'204',2,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(9,3,'301',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(10,3,'302',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(11,3,'303',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(12,3,'304',3,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(13,4,'401',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(14,4,'402',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(15,4,'403',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39'),(16,4,'404',4,'available',NULL,'2026-12-15 11:04:13','2026-12-16 02:07:39');
 /*!40000 ALTER TABLE `rooms` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -879,7 +880,7 @@ CREATE TABLE `users` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -888,7 +889,7 @@ CREATE TABLE `users` (
 
 LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
-INSERT INTO `users` VALUES (1,'Admin Demo','admin@hotel.test','081200000000','admin',1,NULL,'$2y$12$PpiOok4ecAkNiRWP71XddeWbuMMnAauOLTV7SEKMvirXBDdr2uiG6',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:05'),(2,'Resepsionis Demo','resepsionis@hotel.test','081200000000','receptionist',1,NULL,'$2y$12$qnjLOq1Tfhlii4p6zmQMeukfh0XRR4Fs2WkOpDzRswPGokwAVKBMK',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:05'),(3,'Housekeeping Demo','housekeeping@hotel.test','081200000000','housekeeping',1,NULL,'$2y$12$vuO46PFW1JqFVJRstUoKpebth9Sq7Cfn4ddfHqrvR1yqTMLaH8NDm',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:05'),(4,'Tamu Demo','tamu@hotel.test','081200000000','guest',1,NULL,'$2y$12$.oW4bgQQ0LoucG2yQ3878ueUUP9WimnERKtDh1omUF/Y9hTiS47F6',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:06'),(5,'Tamu Demo 2','tamu2@hotel.test','081200000000','guest',1,NULL,'$2y$12$1KdduhSM6GEEtkc.jBbQUu6jiZOK9I0JnKzoVDOBBHRFuM3hQNPfi',NULL,'2026-12-08 16:37:48','2026-12-08 16:37:48'),(7,'Adam','resepsionis2@hotel.test','0987654321','receptionist',1,NULL,'$2y$12$2C/rDxx9IK7K7GIm76DlDeHyNDOnoxrqAh9IZAOHiZL72yxTfrZae',NULL,'2026-12-15 10:10:05','2026-12-15 10:10:05');
+INSERT INTO `users` VALUES (1,'Admin Demo','admin@hotel.test','081200000000','admin',1,NULL,'$2y$12$PpiOok4ecAkNiRWP71XddeWbuMMnAauOLTV7SEKMvirXBDdr2uiG6',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:05'),(2,'Resepsionis Demo','resepsionis@hotel.test','081200000000','receptionist',1,NULL,'$2y$12$qnjLOq1Tfhlii4p6zmQMeukfh0XRR4Fs2WkOpDzRswPGokwAVKBMK',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:05'),(3,'Housekeeping Demo','housekeeping@hotel.test','081200000000','housekeeping',1,NULL,'$2y$12$vuO46PFW1JqFVJRstUoKpebth9Sq7Cfn4ddfHqrvR1yqTMLaH8NDm',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:05'),(4,'Tamu Demo','tamu@hotel.test','081200000000','guest',1,NULL,'$2y$12$.oW4bgQQ0LoucG2yQ3878ueUUP9WimnERKtDh1omUF/Y9hTiS47F6',NULL,'2026-12-08 16:16:11','2026-12-08 17:03:06'),(5,'Tamu 2','tamu2@hotel.test','081200000000','guest',1,NULL,'$2y$12$1KdduhSM6GEEtkc.jBbQUu6jiZOK9I0JnKzoVDOBBHRFuM3hQNPfi',NULL,'2026-12-08 16:37:48','2026-12-16 03:45:14'),(7,'Adam','resepsionis2@hotel.test','0987654321','receptionist',1,NULL,'$2y$12$2C/rDxx9IK7K7GIm76DlDeHyNDOnoxrqAh9IZAOHiZL72yxTfrZae',NULL,'2026-12-15 10:10:05','2026-12-15 10:10:05'),(8,'adam','adam@gmail.com','08912345678','guest',1,NULL,'$2y$12$jAv4Z98mRJ/ljLjY7c3dru7catM389qLLRTpae/4LgBeXeoQlhNTq',NULL,'2026-12-16 06:07:24','2026-12-16 06:07:24');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;
 
@@ -949,7 +950,7 @@ CREATE TABLE `vouchers` (
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `vouchers_code_unique` (`code`)
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -958,13 +959,9 @@ CREATE TABLE `vouchers` (
 
 LOCK TABLES `vouchers` WRITE;
 /*!40000 ALTER TABLE `vouchers` DISABLE KEYS */;
-INSERT INTO `vouchers` VALUES (1,'NATARU25','percent',25.00,1000000.00,500000.00,'2026-12-01','2027-01-31',100,0,1,'2026-12-08 16:16:11','2026-12-16 02:07:39'),(2,'HEMAT100','fixed',100000.00,500000.00,NULL,'2026-12-01','2027-12-31',NULL,0,1,'2026-12-08 16:16:11','2026-12-16 02:07:39');
+INSERT INTO `vouchers` VALUES (1,'NATARU25','percent',25.00,1000000.00,500000.00,'2026-12-01','2027-01-31',100,0,1,'2026-12-08 16:16:11','2026-12-16 02:07:39'),(2,'HEMAT100','fixed',100000.00,500000.00,NULL,'2026-12-01','2027-12-31',NULL,0,1,'2026-12-08 16:16:11','2026-12-16 02:07:39'),(3,'STAYCATION10','percent',10.00,0.00,NULL,'2026-12-01','2027-12-31',100,0,1,'2026-12-16 07:44:40','2026-12-16 07:44:40');
 /*!40000 ALTER TABLE `vouchers` ENABLE KEYS */;
 UNLOCK TABLES;
-
---
--- Dumping routines for database 'db_hotel'
---
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
@@ -975,4 +972,4 @@ UNLOCK TABLES;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
 
--- Dump completed on 2026-12-16  9:08:03
+-- Dump completed on 2026-12-16 14:56:44

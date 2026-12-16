@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Public;
 
 use App\Http\Controllers\Controller;
 use App\Models\Review;
+use App\Models\Room;
 use App\Models\RoomType;
 use App\Services\AvailabilityService;
 use Illuminate\Http\RedirectResponse;
@@ -48,8 +49,13 @@ class HomeController extends Controller
         $reviewTotal = (int) ($reviewAggregate->total ?? 0);
         $reviewAvg = $reviewTotal > 0 ? round((float) ($reviewAggregate->avg_rating ?? 0), 1) : 0.0;
 
+        $totalRoomTypesCount = RoomType::where('is_active', true)->count();
+        $totalUnitsCount = Room::whereHas('roomType', fn ($q) => $q->where('is_active', true))->count();
+
         return view('landing.home', [
             'featuredRoomTypes' => $featuredRoomTypes,
+            'totalRoomTypesCount' => $totalRoomTypesCount,
+            'totalUnitsCount' => $totalUnitsCount,
             'reviews' => Review::query()
                 ->with(['user', 'booking.details.roomType'])
                 ->where('is_published', true)

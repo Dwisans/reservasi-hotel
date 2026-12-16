@@ -141,14 +141,14 @@
                             <div class="row g-3 text-center">
                                 <div class="col-4">
                                     <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.12);">
-                                        <h3 class="fs-28 mb-0 text-white">4</h3>
+                                        <h3 class="fs-28 mb-0 text-white">{{ $totalRoomTypesCount ?? $featuredRoomTypes->count() }}</h3>
                                         <small class="d-block op-8">Tipe Kamar</small>
                                     </div>
                                 </div>
                                 <div class="col-4">
                                     <div class="p-3 rounded-1" style="background: rgba(255,255,255,0.12);">
-                                        <h3 class="fs-28 mb-0 text-white">50+</h3>
-                                        <small class="d-block op-8">Unit Siap Huni</small>
+                                        <h3 class="fs-28 mb-0 text-white">{{ $totalUnitsCount ?? $featuredRoomTypes->sum('total_units') }}</h3>
+                                        <small class="d-block op-8">Unit Kamar</small>
                                     </div>
                                 </div>
                                 <div class="col-4">
