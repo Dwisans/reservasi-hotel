@@ -1,7 +1,3 @@
-@php
-    $isStaff = auth()->check() && in_array(auth()->user()->role, ['admin', 'receptionist', 'housekeeping'], true);
-@endphp
-
 <footer class="section-dark" id="kontak">
     <div class="container">
         <div class="row gx-5 gy-4">
@@ -37,22 +33,13 @@
 
             <div class="col-lg-3 col-sm-6">
                 <div class="widget">
-                    <h5>Layanan &amp; Akun</h5>
+                    <h5>Informasi Menginap</h5>
                     <ul>
-                        @auth
-                            @if (! $isStaff)
-                                <li><a href="{{ route('my.bookings.index') }}">Reservasi Saya</a></li>
-                                <li><a href="{{ route('my.profile.edit') }}">Profil Saya</a></li>
-                            @elseif (Route::has('admin.dashboard'))
-                                <li><a href="{{ route('admin.dashboard') }}">Panel Staf</a></li>
-                            @endif
-                        @else
-                            <li><a href="{{ route('login') }}">Masuk</a></li>
-                            <li><a href="{{ route('register') }}">Daftar Akun</a></li>
-                        @endauth
                         <li><i class="icofont-clock-time me-2 id-color"></i>Check-in 14.00 · Check-out 12.00 WIB</li>
-                        <li><i class="icofont-calendar me-2 id-color"></i>Reschedule maks. 1&times; (H-3)</li>
-                        <li><i class="icofont-shield-alt me-2 id-color"></i>Pembayaran resmi terverifikasi</li>
+                        <li><i class="icofont-calendar me-2 id-color"></i>Reschedule maks. 1&times; (hingga H-3)</li>
+                        <li><i class="icofont-shield-alt me-2 id-color"></i>Pembayaran otomatis &amp; terverifikasi</li>
+                        <li><i class="icofont-support me-2 id-color"></i>Resepsionis &amp; keamanan 24 jam</li>
+                        <li><a href="{{ route('rooms.index') }}"><i class="icofont-search-2 me-2 id-color"></i>Cek Ketersediaan Kamar</a></li>
                     </ul>
                 </div>
             </div>
@@ -66,11 +53,11 @@
                     </div>
                     <div class="mb-3">
                         <div class="fw-bold text-white"><i class="icofont-phone me-2 id-color"></i>Telepon &amp; WhatsApp</div>
-                        (021) 550-8899 · Layanan 24 Jam
+                        <a href="tel:+62215508899">(021) 550-8899</a> · Layanan 24 Jam
                     </div>
                     <div>
                         <div class="fw-bold text-white"><i class="icofont-envelope me-2 id-color"></i>Email Resmi</div>
-                        reservasi@themanuk.id
+                        <a href="mailto:reservasi@themanuk.id">reservasi@themanuk.id</a>
                     </div>
                 </div>
             </div>
