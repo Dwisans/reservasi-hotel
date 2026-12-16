@@ -588,19 +588,31 @@
         }
         #testimonial-carousel .owl-item {
             display: flex;
+            flex: 0 0 auto;
             height: auto;
+            min-width: 0;
         }
         #testimonial-carousel .owl-item > .item {
             display: flex;
             flex-direction: column;
             width: 100%;
+            min-width: 0;
         }
         #testimonial-carousel .tm-review-card {
             flex: 1 1 auto;
-            min-height: 210px;
+            min-height: 220px;
+            min-width: 0;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
+            white-space: normal !important;
+        }
+        #testimonial-carousel .tm-review-card > div,
+        #testimonial-carousel .tm-review-card p {
+            min-width: 0;
+            white-space: normal !important;
+            overflow-wrap: break-word;
+            word-wrap: break-word;
         }
     </style>
 @endpush
