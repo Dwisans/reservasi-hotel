@@ -332,7 +332,7 @@
         </section>
 
         {{-- Galeri Suasana Indoor, Outdoor & Kamar --}}
-        <section id="galeri" class="relative pt-0">
+        <section id="galeri" class="relative">
             <div class="container relative z-2">
                 <div class="row g-4 mb-4 align-items-end">
                     <div class="col-lg-8">
@@ -423,13 +423,13 @@
                                         $stayLabel = $review->stay_info ?: $review->booking?->details?->first()?->roomType?->name;
                                     @endphp
                                     <div class="item">
-                                        <div class="bg-white relative rounded-1 p-40 shadow-soft">
+                                        <div class="bg-white relative rounded-1 p-40 shadow-soft tm-review-card">
                                             <i class="fs-32 icofont-quote-left absolute start-40px id-color"></i>
-                                            <div class="ps-5">
+                                            <div class="ps-5 flex-grow-1 d-flex flex-column justify-content-between">
                                                 <p class="text-dark mb-3">
                                                     "{{ $review->comment ?: 'Pengalaman menginap yang menyenangkan dan kamar bersih.' }}"
                                                 </p>
-                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2">
                                                     <div class="de-rating-ext mb-0">
                                                         <span class="d-stars">
                                                             @for ($star = 1; $star <= 5; $star++)
@@ -581,6 +581,26 @@
         .tm-star-rating label:hover ~ label,
         .tm-star-rating input:checked ~ label {
             color: #ffc107;
+        }
+        #testimonial-carousel .owl-stage {
+            display: flex;
+            align-items: stretch;
+        }
+        #testimonial-carousel .owl-item {
+            display: flex;
+            height: auto;
+        }
+        #testimonial-carousel .owl-item > .item {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+        }
+        #testimonial-carousel .tm-review-card {
+            flex: 1 1 auto;
+            min-height: 210px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
     </style>
 @endpush
