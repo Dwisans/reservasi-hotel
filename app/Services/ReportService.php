@@ -7,6 +7,7 @@ use App\Models\BookingAddon;
 use App\Models\BookingDetail;
 use App\Models\Cancellation;
 use App\Models\ExtraCharge;
+use App\Models\Payment;
 use App\Models\Review;
 use App\Models\Room;
 use App\Models\RoomType;
@@ -248,8 +249,22 @@ class ReportService
             ))
             ->sum('refund_amount'), 2);
 
+        $cashInflowTotal = round((float) Payment::query()
+            ->where('status', Payment::STATUS_SUCCESS)
+            ->whereRaw('DATE(COALESCE(verified_at, updated_at)) >= ?', [$start->toDateString()])
+            ->whereRaw('DATE(COALESCE(verified_at, updated_at)) <= ?', [$end->toDateString()])
+            ->when($roomTypeId, fn ($q) => $q->whereHas(
+                'booking.details',
+                fn ($detail) => $detail->where('room_type_id', $roomTypeId)
+            ))
+            ->sum('amount'), 2);
+
+        $netCashTotal = round($cashInflowTotal - $refundCompletedTotal, 2);
+
         return [
             'revenue' => $currentRevenue,
+            'cash_inflow_total' => $cashInflowTotal,
+            'net_cash_total' => $netCashTotal,
             'refund_completed_total' => $refundCompletedTotal,
             'refund_completed_count' => $refundCompletedCount,
             'refund_pending_total' => $refundPendingTotal,

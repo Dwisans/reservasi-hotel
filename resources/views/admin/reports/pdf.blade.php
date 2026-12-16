@@ -81,6 +81,12 @@
             <td class="label">Menunggu Transfer Refund</td>
             <td class="value">Rp {{ number_format($report['summary']['refund_pending_total'] ?? 0, 0, ',', '.') }}</td>
         </tr>
+        <tr>
+            <td class="label">Pembayaran Masuk (Tgl Bayar)</td>
+            <td class="value">Rp {{ number_format($report['summary']['cash_inflow_total'] ?? 0, 0, ',', '.') }}</td>
+            <td class="label">Kas Bersih Diterima (Masuk - Refund)</td>
+            <td class="value">Rp {{ number_format($report['summary']['net_cash_total'] ?? 0, 0, ',', '.') }}</td>
+        </tr>
     </table>
 
     <h3>Pendapatan Harian</h3>

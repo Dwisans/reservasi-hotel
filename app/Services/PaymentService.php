@@ -326,8 +326,8 @@ class PaymentService
                 $payment = $booking->payments()
                     ->where('payment_type', Payment::TYPE_GATEWAY)
                     ->where('snap_order_id', $orderId)
-                    ->whereNull('transaction_id')
-                    ->latest()
+                    ->orderByRaw("CASE status WHEN 'success' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END")
+                    ->latest('id')
                     ->first();
             }
 
@@ -347,9 +347,20 @@ class PaymentService
             }
 
             // Replay sejati: status final yang sama tidak diproses ulang.
+            // Bila webhook resmi tiba menyusul fallback Snap ('snap-...'), lengkapi metadata pada baris yang sama.
             if ($payment !== null
                 && $payment->status === $paymentStatus
                 && in_array($payment->status, [Payment::STATUS_SUCCESS, Payment::STATUS_FAILED], true)) {
+                if ($paymentStatus === Payment::STATUS_SUCCESS
+                    && $transactionId !== ''
+                    && ! str_starts_with($transactionId, 'snap-')
+                    && ($payment->transaction_id === null || str_starts_with((string) $payment->transaction_id, 'snap-'))) {
+                    $payment->update([
+                        'transaction_id' => $transactionId,
+                        'payment_method' => $this->mapPaymentMethod($payload),
+                    ]);
+                }
+
                 return false;
             }
 
@@ -549,7 +560,7 @@ class PaymentService
                     'status_code' => '200',
                     'gross_amount' => number_format((float) $payment->amount, 2, '.', ''),
                     'transaction_status' => 'settlement',
-                    'transaction_id' => 'snap-'.$payment->snap_token,
+                    'transaction_id' => $payment->transaction_id ?: 'snap-'.$payment->snap_token,
                     'payment_type' => $midtransType,
                 ]);
 

@@ -30,7 +30,7 @@ class PaymentVerificationController extends Controller
     {
         $status = $request->input('status');
 
-        $payments = Payment::with('booking')
+        $payments = Payment::with(['booking.reschedules', 'booking.cancellation'])
             ->whereIn('payment_type', [Payment::TYPE_MANUAL, Payment::TYPE_GATEWAY])
             ->when($status === Payment::STATUS_REJECTED, fn ($query) => $query->whereIn('status', [Payment::STATUS_REJECTED, Payment::STATUS_FAILED]))
             ->when(in_array($status, [Payment::STATUS_PENDING, Payment::STATUS_SUCCESS], true),

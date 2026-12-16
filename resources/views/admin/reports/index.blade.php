@@ -13,7 +13,8 @@
         $presets = [
             'Hari Ini' => ['from' => $todayStr, 'to' => $todayStr],
             '7 Hari' => ['from' => now()->subDays(6)->toDateString(), 'to' => $todayStr],
-            'Bulan Ini' => ['from' => now()->startOfMonth()->toDateString(), 'to' => $todayStr],
+            'Bulan Ini (s/d Hari Ini)' => ['from' => now()->startOfMonth()->toDateString(), 'to' => $todayStr],
+            'Bulan Ini (Penuh)' => ['from' => now()->startOfMonth()->toDateString(), 'to' => now()->endOfMonth()->toDateString()],
             'Bulan Lalu' => ['from' => $lastMonth->copy()->startOfMonth()->toDateString(), 'to' => $lastMonth->copy()->endOfMonth()->toDateString()],
         ];
     @endphp
@@ -90,7 +91,7 @@
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start">
                                 <div>
-                                    <span class="fs-7 text-muted fw-medium d-block">Total Pendapatan</span>
+                                    <span class="fs-7 text-muted fw-medium d-block">Total Pendapatan (Check-in)</span>
                                     <div class="fs-3 fw-bold text-dark mt-2">
                                         Rp {{ number_format($summary['revenue'], 0, ',', '.') }}
                                     </div>
@@ -99,10 +100,12 @@
                                             <span class="badge {{ $summary['growth_pct'] >= 0 ? 'badge-soft-success' : 'badge-soft-danger' }} me-1">
                                                 {{ $summary['growth_pct'] >= 0 ? '+' : '' }}{{ $summary['growth_pct'] }}%
                                             </span>
-                                            vs periode sebelumnya
-                                        @else
-                                            {{ $summary['bookings'] }} reservasi ({{ $summary['room_nights'] }} malam)
+                                            vs periode sebelumnya &middot;
                                         @endif
+                                        {{ $summary['bookings'] }} reservasi ({{ $summary['room_nights'] }} malam)
+                                    </div>
+                                    <div class="fs-8 text-success mt-1">
+                                        Kas masuk bersih periode: <strong>Rp {{ number_format($summary['net_cash_total'] ?? 0, 0, ',', '.') }}</strong>
                                     </div>
                                 </div>
                                 <div class="avatar avatar-icon avatar-sm avatar-soft-success avatar-rounded">
@@ -236,6 +239,18 @@
                                     <div class="border rounded p-2">
                                         <div class="fs-8 text-muted">Menunggu Transfer Refund</div>
                                         <div class="fw-bold text-info">Rp {{ number_format($summary['refund_pending_total'] ?? 0, 0, ',', '.') }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="border rounded p-2 bg-light">
+                                        <div class="fs-8 text-muted">Pembayaran Masuk (Tgl Bayar)</div>
+                                        <div class="fw-bold text-dark">Rp {{ number_format($summary['cash_inflow_total'] ?? 0, 0, ',', '.') }}</div>
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="border rounded p-2 bg-light">
+                                        <div class="fs-8 text-muted">Kas Bersih Diterima (Masuk &minus; Refund)</div>
+                                        <div class="fw-bold text-success">Rp {{ number_format($summary['net_cash_total'] ?? 0, 0, ',', '.') }}</div>
                                     </div>
                                 </div>
                             </div>

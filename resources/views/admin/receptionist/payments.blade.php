@@ -58,8 +58,28 @@
                             </thead>
                             <tbody>
                                 @forelse ($payments as $payment)
+                                    @php
+                                        $latestReschedule = $payment->booking?->reschedules?->sortByDesc('id')->first();
+                                    @endphp
                                     <tr>
-                                        <td class="fs-7 font-monospace text-dark">{{ $payment->booking?->booking_code ?? '-' }}</td>
+                                        <td class="fs-7 text-dark">
+                                            <div class="font-monospace">{{ $payment->booking?->booking_code ?? '-' }}</div>
+                                            @if ($latestReschedule)
+                                                @php
+                                                    $diff = (float) $latestReschedule->price_difference;
+                                                @endphp
+                                                <div class="mt-1">
+                                                    <span class="badge badge-soft-indigo"
+                                                        data-bs-toggle="tooltip"
+                                                        title="Jadwal diubah ke {{ $latestReschedule->new_check_in->translatedFormat('d M') }}–{{ $latestReschedule->new_check_out->translatedFormat('d M Y') }} (selisih {{ $diff >= 0 ? '+' : '-' }}Rp {{ number_format(abs($diff), 0, ',', '.') }})">
+                                                        Reschedule
+                                                    </span>
+                                                </div>
+                                                <div class="fs-8 text-muted mt-1">
+                                                    Tagihan akhir: Rp {{ number_format((float) $payment->booking->total_amount, 0, ',', '.') }}
+                                                </div>
+                                            @endif
+                                        </td>
                                         <td>
                                             <div class="media align-items-center">
                                                 <div class="media-head me-2">
@@ -166,6 +186,30 @@
                                 </div>
                             </div>
                         </div>
+
+                        @if ($booking?->reschedules?->isNotEmpty())
+                            @php
+                                $lastReschedule = $booking->reschedules->sortByDesc('id')->first();
+                                $rescheduleDiff = (float) $lastReschedule->price_difference;
+                            @endphp
+                            <div class="alert alert-soft-primary border fs-7 mb-3">
+                                <div class="fw-bold text-dark mb-1">Keterangan Ganti Jadwal (Reschedule)</div>
+                                <div>
+                                    Jadwal diubah dari
+                                    <strong>{{ $lastReschedule->old_check_in->translatedFormat('d M Y') }} – {{ $lastReschedule->old_check_out->translatedFormat('d M Y') }}</strong>
+                                    ke
+                                    <strong>{{ $lastReschedule->new_check_in->translatedFormat('d M Y') }} – {{ $lastReschedule->new_check_out->translatedFormat('d M Y') }}</strong>.
+                                </div>
+                                <div class="mt-1">
+                                    Selisih tarif:
+                                    <strong>{{ $rescheduleDiff >= 0 ? '+' : '-' }}Rp {{ number_format(abs($rescheduleDiff), 0, ',', '.') }}</strong>
+                                    &middot; Tagihan terbaru: <strong>Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</strong>
+                                    @if ($booking->cancellation)
+                                        &middot; Refund: <x-status-badge :status="$booking->cancellation->refund_status === 'done' ? 'refunded' : 'refund_pending'" />
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
 
                         @if (filled($payment->notes))
                             <div class="alert alert-light border fs-7">

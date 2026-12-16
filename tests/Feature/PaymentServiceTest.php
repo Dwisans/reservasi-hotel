@@ -393,6 +393,49 @@ class PaymentServiceTest extends TestCase
         $this->assertNull($this->booking->expires_at);
     }
 
+    public function test_webhook_pending_lalu_snap_fallback_lalu_settlement_tidak_membuat_baris_dobel(): void
+    {
+        config([
+            'booking.midtrans_server_key' => 'test-key',
+            'booking.midtrans_is_production' => false,
+        ]);
+
+        $payment = $this->booking->payments()->create([
+            'payment_type' => Payment::TYPE_GATEWAY,
+            'payment_method' => Payment::METHOD_VA,
+            'amount' => $this->booking->total_amount,
+            'status' => Payment::STATUS_PENDING,
+            'snap_token' => 'snap-race-1',
+            'snap_order_id' => $this->booking->booking_code,
+        ]);
+
+        // 1. Webhook pending mengisi transaction_id lebih dulu.
+        $pendingPayload = $this->webhookPayload($this->booking, 'pending', 'mid-trx-999');
+        $pendingPayload['status_code'] = '201';
+        $pendingPayload['signature_key'] = hash('sha512', $this->booking->booking_code.'201'.$pendingPayload['gross_amount'].'test-key');
+        $this->postJson('/api/payments/webhook', $pendingPayload)->assertOk();
+
+        // 2. Tamu redirect ke /success -> Status API 403 -> Snap API fallback 409 succeed.
+        Http::fake([
+            '*/v2/'.$this->booking->booking_code.'/status' => Http::response(['error' => 'Access denied'], 403),
+            'https://app.sandbox.midtrans.com/snap/v1/transactions/snap-race-1' => Http::response([
+                'error_messages' => ['transaction has been succeed'],
+            ], 409),
+        ]);
+        $this->assertTrue($this->payments->checkAndUpdateGatewayStatus($this->booking->fresh()));
+
+        // 3. Webhook settlement menyusul belakangan.
+        $this->postJson('/api/payments/webhook', $this->webhookPayload($this->booking, 'settlement', 'mid-trx-999'))
+            ->assertOk();
+
+        $gatewayPayments = Payment::where('booking_id', $this->booking->id)->get();
+        $this->assertCount(1, $gatewayPayments);
+        $this->assertSame($payment->id, $gatewayPayments->first()->id);
+        $this->assertSame(Payment::STATUS_SUCCESS, $gatewayPayments->first()->status);
+        $this->assertSame('mid-trx-999', $gatewayPayments->first()->transaction_id);
+        $this->assertSame(Booking::STATUS_CONFIRMED, $this->booking->refresh()->status);
+    }
+
     /**
      * Payload Midtrans lengkap dengan signature sha512 yang valid.
      *
