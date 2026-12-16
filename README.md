@@ -20,7 +20,7 @@ Aplikasi web reservasi hotel terintegrasi untuk **The Manuk** yang menghubungkan
 - **Front Desk:** Pemisahan tab **Check-in Hari Ini**, **Check-out Tamu Menginap**, dan **Semua Reservasi** (untuk reservasi terkonfirmasi tanggal mendatang), dukungan check-in multi-kamar, pelunasan sisa tagihan DP saat check-in, serta pencatatan biaya tambahan saat check-out.
 - **Walk-in Booking:** Pemesanan tamu datang langsung khusus tanggal hari ini dengan validasi unit fisik bebas bentrok.
 - **Tape Chart:** Kalender okupansi unit kamar 14 hari ke depan.
-- **Verifikasi Pembayaran & Sinkronisasi Midtrans:** Persetujuan pembayaran manual dan sinkronisasi status transaksi Midtrans.
+- **Transaksi & Sinkronisasi Midtrans:** Riwayat seluruh pembayaran (gateway Midtrans, walk-in, check-in, dan check-out) beserta sinkronisasi otomatis ke Midtrans bila webhook tertunda.
 - **Penanganan Pembatalan & Refund:** Konfirmasi persetujuan/penolakan pembatalan dan penyelesaian transfer refund beserta nomor referensi.
 
 ### 3. Housekeeping (`/housekeeping/rooms`)
@@ -41,7 +41,7 @@ Aplikasi web reservasi hotel terintegrasi untuk **The Manuk** yang menghubungkan
 | Backend | Laravel 12 (PHP 8.2+) |
 | Database | MySQL / MariaDB (InnoDB) |
 | Frontend | Laravel Blade, Bootstrap 5, ApexCharts, SweetAlert2 |
-| Payment Gateway | Midtrans Snap & Status API |
+| Payment Gateway | Midtrans Snap (Webhook, Status API & Snap Inquiry Fallback) |
 | Ekspor Laporan | `barryvdh/laravel-dompdf`, `maatwebsite/excel` |
 
 ---
@@ -76,7 +76,7 @@ Aplikasi web reservasi hotel terintegrasi untuk **The Manuk** yang menghubungkan
    ```env
    DB_CONNECTION=mysql
    DB_HOST=127.0.0.1
-   DB_PORT=3307
+   DB_PORT=3306
    DB_DATABASE=db_hotel
    DB_USERNAME=root
    DB_PASSWORD=
@@ -84,6 +84,7 @@ Aplikasi web reservasi hotel terintegrasi untuk **The Manuk** yang menghubungkan
    MIDTRANS_SERVER_KEY=isi_server_key_anda
    MIDTRANS_CLIENT_KEY=isi_client_key_anda
    MIDTRANS_IS_PRODUCTION=false
+   MIDTRANS_NOTIFICATION_URL=
    ```
 
 4. **Siapkan Database (pilih salah satu cara):**
@@ -110,7 +111,7 @@ Semua akun demo memakai password: `password`
 | Role | Email | Akses Utama |
 |---|---|---|
 | Admin / Manager | `admin@hotel.test` | Dashboard, Master Data, Tarif/Voucher, Pengguna, Laporan, Operasional |
-| Resepsionis | `resepsionis@hotel.test` | Front Desk, Tape Chart, Walk-in, Verifikasi Bayar, Pembatalan & Refund |
+| Resepsionis | `resepsionis@hotel.test` | Front Desk, Tape Chart, Walk-in, Transaksi, Pembatalan & Refund |
 | Housekeeping | `housekeeping@hotel.test` | Papan Status Kamar & Pelaporan Kerusakan |
 | Tamu | `tamu@hotel.test` | Katalog, Checkout, Pembayaran, Reschedule, Pembatalan, Refund |
 
@@ -118,17 +119,17 @@ Semua akun demo memakai password: `password`
 
 ---
 
-## Konfigurasi Midtrans di Localhost (Tanpa Terbatas Limit ngrok)
+## Konfigurasi Midtrans
 
-- **Tanpa tunnel (direkomendasikan untuk localhost):** Kosongkan `MIDTRANS_NOTIFICATION_URL=` di `.env`. Setelah tamu menyelesaikan pembayaran di popup Midtrans Snap, halaman sukses dan detail reservasi otomatis memverifikasi status langsung ke **Midtrans Status API** (ditambah tombol sinkronisasi manual di menu Resepsionis).
-- **Jika tetap butuh webhook real-time di lokal:** Gunakan **Cloudflare Tunnel** (gratis tanpa batas sesi ngrok free):
-  ```bash
-  cloudflared tunnel --url http://127.0.0.1:8000
-  ```
-  Salin URL HTTPS yang diberikan lalu isi di `.env`:
-  ```env
-  MIDTRANS_NOTIFICATION_URL=https://<subdomain>.trycloudflare.com/api/payments/webhook
-  ```
+1. Dapatkan **Server Key** dan **Client Key** dari Midtrans Dashboard (Sandbox untuk uji coba atau Production untuk rilis) lalu isi ke `.env`.
+2. **Payment Notification URL (Webhook):**
+   - Di server publik HTTPS, arahkan Notification URL pada Midtrans Dashboard atau isi `MIDTRANS_NOTIFICATION_URL` di `.env` ke endpoint:
+     ```text
+     https://<domain-anda>/api/payments/webhook
+     ```
+   - Bila server key penandatangan notifikasi berbeda dari server key utama, tambahkan `MIDTRANS_SIGNATURE_KEY` di `.env`.
+3. **Verifikasi Otomatis Tanpa Webhook:**
+   - Pada lingkungan lokal tanpa URL webhook publik (`MIDTRANS_NOTIFICATION_URL=` dikosongkan), status transaksi tetap diverifikasi otomatis melalui **Midtrans Status API** (serta fallback **Snap API** bila Core API dibatasi) saat tamu membuka halaman pembayaran/sukses atau detail reservasi, maupun melalui tombol **Cek Status** di menu **Transaksi** Resepsionis.
 
 ---
 
@@ -140,7 +141,8 @@ php vendor/phpunit/phpunit/phpunit
 ```
 
 ## Scheduler Produksi (Opsional)
-Di server produksi, jadwalkan cron Laravel tiap menit agar batas pembayaran (`2 jam`) kedaluwarsa otomatis, pengingat H-1 berjalan, dan reset status kamar harian dieksekusi:
+
+Di server produksi, jadwalkan cron Laravel setiap menit untuk menjalankan pengecekan status & kedaluwarsa otomatis (`booking:auto-expire`), agregasi ringkasan harian (`report:daily-summary`), serta reset status kamar harian (`housekeeping:daily-reset`):
 ```bash
 * * * * * cd /path-to-project && php artisan schedule:run >> /dev/null 2>&1
 ```
