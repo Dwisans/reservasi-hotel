@@ -744,4 +744,52 @@ class StaffOperationsTest extends TestCase
         $this->assertSame(Booking::PAYMENT_DP_PAID, $missed->payment_status);
         $this->assertSame(Room::STATUS_AVAILABLE, $this->room101->fresh()->status);
     }
+
+    public function test_transaksi_menampilkan_badge_dibatalkan_dan_refund_saat_pesanan_dibatalkan(): void
+    {
+        $booking = $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->addDays(10)->toDateString(),
+            'check_out_date' => now()->addDays(12)->toDateString(),
+            'rooms' => 1,
+            'room_ids' => [$this->room101->id],
+            'customer_name' => 'Tamu Batal Refund',
+            'customer_email' => 'batalrefund@uji.test',
+            'customer_phone' => '081200000066',
+            'payment_scheme' => Booking::SCHEME_FULL,
+        ]);
+
+        $booking->update([
+            'status' => Booking::STATUS_CONFIRMED,
+            'payment_status' => Booking::PAYMENT_PAID,
+            'remaining_amount' => 0,
+        ]);
+
+        Payment::create([
+            'booking_id' => $booking->id,
+            'payment_type' => Payment::TYPE_MANUAL,
+            'payment_method' => Payment::METHOD_TRANSFER,
+            'amount' => $booking->total_amount,
+            'status' => Payment::STATUS_SUCCESS,
+            'verified_by' => $this->receptionist->id,
+            'verified_at' => now(),
+        ]);
+
+        $this->bookings->requestCancellation($booking, 'Batal perjalanan', $this->receptionist->id, [
+            'refund_bank' => 'BCA',
+            'refund_account_number' => '1234567890',
+            'refund_account_name' => 'Tamu Batal Refund',
+        ]);
+
+        $this->bookings->approveCancellation($booking->fresh(), $this->receptionist->id, 'Disetujui', true, 'REF-BCA-001');
+
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.payments.index'))
+            ->assertOk()
+            ->assertSee('Berhasil')
+            ->assertSee('Dibatalkan')
+            ->assertSee('Dana Dikembalikan')
+            ->assertSee('Keterangan Pembatalan')
+            ->assertSee('REF-BCA-001');
+    }
 }

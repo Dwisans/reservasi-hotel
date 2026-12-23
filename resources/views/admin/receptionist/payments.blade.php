@@ -59,7 +59,9 @@
                             <tbody>
                                 @forelse ($payments as $payment)
                                     @php
-                                        $latestReschedule = $payment->booking?->reschedules?->sortByDesc('id')->first();
+                                        $bookingRow = $payment->booking;
+                                        $latestReschedule = $bookingRow?->reschedules?->sortByDesc('id')->first();
+                                        $rowCancellation = $bookingRow?->cancellation;
                                     @endphp
                                     <tr>
                                         <td class="fs-7 font-monospace text-dark text-nowrap">{{ $payment->booking?->booking_code ?? '-' }}</td>
@@ -80,7 +82,12 @@
                                             <div class="fw-bold text-dark">Rp {{ number_format($payment->amount, 0, ',', '.') }}</div>
                                             @if ($latestReschedule)
                                                 <div class="fs-8 text-muted">
-                                                    Tagihan akhir: Rp {{ number_format((float) $payment->booking->total_amount, 0, ',', '.') }}
+                                                    Tagihan akhir: Rp {{ number_format((float) $bookingRow->total_amount, 0, ',', '.') }}
+                                                </div>
+                                            @endif
+                                            @if ($payment->status === 'success' && $rowCancellation?->refund_status === 'done' && (float) $rowCancellation->refund_amount > 0)
+                                                <div class="fs-8 text-danger">
+                                                    Refund selesai: &minus;Rp {{ number_format((float) $rowCancellation->refund_amount, 0, ',', '.') }}
                                                 </div>
                                             @endif
                                         </td>
@@ -94,6 +101,22 @@
                                         <td>
                                             <div class="d-flex flex-wrap align-items-center gap-1">
                                                 <x-status-badge :status="$payment->status" />
+                                                @if ($bookingRow?->status === 'cancelled')
+                                                    <x-status-badge status="cancelled" />
+                                                @elseif ($bookingRow?->status === 'cancellation_requested')
+                                                    <x-status-badge status="cancellation_requested" />
+                                                @elseif ($bookingRow?->status === 'no_show')
+                                                    <x-status-badge status="no_show" />
+                                                @endif
+
+                                                @if ($payment->status === 'success')
+                                                    @if ($rowCancellation?->refund_status === 'done' || $bookingRow?->payment_status === 'refunded')
+                                                        <x-status-badge status="refunded" />
+                                                    @elseif ($rowCancellation?->refund_eligible && $rowCancellation?->refund_status === 'pending')
+                                                        <x-status-badge status="refund_pending" />
+                                                    @endif
+                                                @endif
+
                                                 @if ($latestReschedule)
                                                     @php
                                                         $diff = (float) $latestReschedule->price_difference;
@@ -307,6 +330,54 @@
                                         <span>{{ (float) $booking->remaining_amount > 0 ? 'Rp ' . number_format((float) $booking->remaining_amount, 0, ',', '.') : 'Lunas (Rp 0)' }}</span>
                                     </div>
                                 </div>
+                            </div>
+                        @endif
+
+                        @if ($booking && ($booking->status === 'cancelled' || $booking->status === 'cancellation_requested' || $booking->cancellation))
+                            @php
+                                $cancel = $booking->cancellation;
+                            @endphp
+                            <div class="alert {{ $cancel?->refund_status === 'done' ? 'alert-light border' : 'alert-warning' }} fs-7 mb-3">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                                    <div class="fw-bold text-dark">Keterangan Pembatalan &amp; Pengembalian Dana</div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @if (in_array($booking->status, ['cancelled', 'cancellation_requested'], true))
+                                            <x-status-badge :status="$booking->status" />
+                                        @endif
+                                        @if ($cancel?->refund_status === 'done')
+                                            <x-status-badge status="refunded" />
+                                        @elseif ($cancel?->refund_eligible && $cancel?->refund_status === 'pending')
+                                            <x-status-badge status="refund_pending" />
+                                        @endif
+                                    </div>
+                                </div>
+                                @if (filled($cancel?->reason))
+                                    <div>Alasan: {{ $cancel->reason }}</div>
+                                @endif
+                                @if ($cancel?->refund_eligible)
+                                    <div class="mt-1">
+                                        Nominal refund: <strong>Rp {{ number_format((float) $cancel->refund_amount, 0, ',', '.') }}</strong>
+                                        @if (filled($cancel->refund_account_number))
+                                            &middot; Tujuan: {{ $cancel->refund_bank }} {{ $cancel->refund_account_number }} (a.n. {{ $cancel->refund_account_name }})
+                                        @endif
+                                    </div>
+                                    @if (filled($cancel->refund_reference))
+                                        <div class="mt-1 fs-8 text-muted">No. Referensi Transfer Refund: <strong class="text-dark">{{ $cancel->refund_reference }}</strong></div>
+                                    @endif
+                                @elseif ($booking->status === 'cancelled')
+                                    <div class="mt-1 text-muted">Pembatalan tanpa pengembalian dana (non-refundable / belum memenuhi syarat refund).</div>
+                                @endif
+                                <div class="mt-1 fs-8 text-muted">
+                                    Catatan akuntansi: status transaksi pembayaran masuk tetap <strong>Berhasil</strong> sebagai bukti uang masuk; pengembalian dana dicatat terpisah pada arus kas keluar.
+                                </div>
+                            </div>
+                        @elseif ($booking?->status === 'no_show')
+                            <div class="alert alert-light border fs-7 mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <strong class="text-dark">Keterangan No-Show</strong>
+                                    <x-status-badge status="no_show" />
+                                </div>
+                                <div class="text-muted">Tamu tidak hadir hingga batas waktu check-in. Pembayaran yang sudah masuk tetap tercatat berhasil (hangus sesuai kebijakan hotel).</div>
                             </div>
                         @endif
 
