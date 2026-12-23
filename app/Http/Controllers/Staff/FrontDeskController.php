@@ -24,6 +24,9 @@ class FrontDeskController extends Controller
 
     public function index(Request $request): View
     {
+        // Tutup otomatis booking confirmed yang tidak pernah check-in melewati batas check-out (No-Show).
+        $this->bookings->markOverdueNoShows();
+
         $date = $request->filled('date')
             ? Carbon::parse((string) $request->input('date'))->startOfDay()
             : Carbon::today();
@@ -129,5 +132,18 @@ class FrontDeskController extends Controller
         $timeLabel = filled($request->input('check_out_time')) ? ' (pukul '.$request->input('check_out_time').' WIB)' : '';
 
         return back()->with('success', 'Check-out '.$booking->customer_name.$timeLabel.' berhasil. Kamar ditandai dirty.');
+    }
+
+    public function markNoShow(Request $request, string $code): RedirectResponse
+    {
+        $booking = Booking::where('booking_code', $code)->firstOrFail();
+
+        try {
+            $this->bookings->markNoShow($booking, $request->user()?->id);
+        } catch (InvalidArgumentException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', 'Reservasi '.$booking->booking_code.' ditandai No-Show. Kamar tetap tersedia dan pembayaran hangus sesuai kebijakan.');
     }
 }

@@ -349,7 +349,19 @@
                                                         Check-in {{ $booking->check_in_date->translatedFormat('d M Y') }}
                                                     </span>
                                                 @else
-                                                    <span class="badge badge-soft-warning">Jadwal Check-in Terlewat</span>
+                                                    <div class="d-inline-flex align-items-center gap-2">
+                                                        <span class="badge badge-soft-warning">Jadwal Check-in Terlewat</span>
+                                                        <form action="{{ route('staff.front-desk.no-show', $booking->booking_code) }}" method="POST"
+                                                            class="d-inline"
+                                                            data-confirm-title="Tandai No-Show ({{ $booking->booking_code }})?"
+                                                            data-confirm="Tamu {{ $booking->customer_name }} tidak hadir. Status akan diubah menjadi No-Show, kamar tetap tersedia (tidak kotor), dan pembayaran yang sudah masuk hangus sesuai kebijakan."
+                                                            data-confirm-icon="warning"
+                                                            data-confirm-danger="1"
+                                                            data-confirm-btn="Ya, Tandai No-Show">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-xs btn-outline-danger">Tandai No-Show</button>
+                                                        </form>
+                                                    </div>
                                                 @endif
                                             </td>
                                         </tr>

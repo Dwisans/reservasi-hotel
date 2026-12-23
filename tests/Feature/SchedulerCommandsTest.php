@@ -115,6 +115,27 @@ class SchedulerCommandsTest extends TestCase
         $this->assertSame(1, RoomStatusLog::where('room_id', $this->room->id)->count());
     }
 
+    public function test_mark_no_shows_menutup_booking_confirmed_lewat_check_out_tanpa_kotor(): void
+    {
+        $overdue = $this->booking([
+            'check_in_date' => now()->subDays(3)->toDateString(),
+            'check_out_date' => now()->subDay()->toDateString(),
+            'remaining_amount' => 150000,
+        ], Booking::STATUS_CONFIRMED);
+
+        $upcoming = $this->booking([
+            'check_in_date' => now()->addDay()->toDateString(),
+            'check_out_date' => now()->addDays(2)->toDateString(),
+        ], Booking::STATUS_CONFIRMED);
+
+        $this->artisan('booking:mark-no-shows')->assertSuccessful();
+
+        $this->assertSame(Booking::STATUS_NO_SHOW, $overdue->fresh()->status);
+        $this->assertEquals(0, (float) $overdue->fresh()->remaining_amount);
+        $this->assertSame(Room::STATUS_AVAILABLE, $this->room->fresh()->status);
+        $this->assertSame(Booking::STATUS_CONFIRMED, $upcoming->fresh()->status);
+    }
+
     public function test_schedule_list_menampilkan_tiga_command(): void
     {
         Artisan::call('schedule:list');
@@ -124,6 +145,7 @@ class SchedulerCommandsTest extends TestCase
         $this->assertStringNotContainsString('booking:reminder-h1', $output);
         $this->assertStringContainsString('report:daily-summary', $output);
         $this->assertStringContainsString('housekeeping:daily-reset', $output);
+        $this->assertStringContainsString('booking:mark-no-shows', $output);
     }
 
     /** @param array<string, mixed> $overrides */

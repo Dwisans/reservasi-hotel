@@ -13,6 +13,7 @@
         'cancellation_requested' => ['Menunggu Pembatalan', 'badge-soft-warning'],
         'cancelled' => ['Dibatalkan', 'badge-soft-danger'],
         'expired' => ['Kedaluwarsa', 'badge-soft-dark'],
+        'no_show' => ['Tidak Hadir (No-Show)', 'badge-soft-dark'],
         'approved' => ['Disetujui', 'badge-soft-success'],
 
         // Status kamar fisik.
@@ -42,6 +43,7 @@
         'cancellation_requested' => ['Menunggu Pembatalan', 'bg-warning text-dark'],
         'cancelled' => ['Dibatalkan', 'bg-danger'],
         'expired' => ['Kedaluwarsa', 'bg-dark'],
+        'no_show' => ['Tidak Hadir (No-Show)', 'bg-dark'],
         'approved' => ['Disetujui', 'bg-success'],
 
         // Status kamar fisik (PRD-Frontend §6, KONTRAK-DATA §6.3).

@@ -314,6 +314,11 @@
                                     <i class="icofont-info-circle me-1 id-color"></i>
                                     Unduh Invoice dan Ganti Jadwal (untuk check-in &ge; H-3) akan aktif setelah pembayaran terkonfirmasi.
                                 </div>
+                            @elseif ($booking->status === 'no_show')
+                                <div class="fs-13 text-muted">
+                                    <i class="icofont-close-circled me-1 text-danger"></i>
+                                    Reservasi ditutup sebagai <strong>Tidak Hadir (No-Show)</strong> karena tidak dilakukan check-in hingga batas waktu. Pembayaran yang telah masuk tidak dapat dikembalikan sesuai kebijakan hotel.
+                                </div>
                             @elseif ($booking->status === 'cancelled' && ! ($canRequestRefund ?? false))
                                 <div class="fs-13 text-muted">
                                     <i class="icofont-check-circled me-1 text-success"></i>

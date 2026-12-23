@@ -92,6 +92,7 @@ Route::middleware(['auth', 'role:admin|receptionist'])->prefix('receptionist')->
     Route::get('/front-desk', [FrontDeskController::class, 'index'])->name('staff.front-desk.index');
     Route::post('/front-desk/{code}/check-in', [FrontDeskController::class, 'checkIn'])->name('staff.front-desk.check-in');
     Route::post('/front-desk/{code}/check-out', [FrontDeskController::class, 'checkOut'])->name('staff.front-desk.check-out');
+    Route::post('/front-desk/{code}/no-show', [FrontDeskController::class, 'markNoShow'])->name('staff.front-desk.no-show');
     Route::get('/cancellations', [CancellationController::class, 'index'])->name('staff.cancellations.index');
     Route::post('/cancellations/{code}/approve', [CancellationController::class, 'approve'])->name('staff.cancellations.approve');
     Route::post('/cancellations/{code}/reject', [CancellationController::class, 'reject'])->name('staff.cancellations.reject');

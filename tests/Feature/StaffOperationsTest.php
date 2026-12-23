@@ -701,4 +701,47 @@ class StaffOperationsTest extends TestCase
             'notes' => 'Check-out pukul 14:30 WIB dengan biaya tambahan.',
         ]);
     }
+
+    public function test_resepsionis_dapat_menandai_no_show_untuk_jadwal_check_in_terlewat(): void
+    {
+        $missed = Booking::create([
+            'booking_code' => 'BK-NOSHOW-001',
+            'customer_name' => 'Tamu Tidak Hadir',
+            'customer_email' => 'noshow@uji.test',
+            'customer_phone' => '081200000077',
+            'check_in_date' => now()->subDay()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+            'total_nights' => 2,
+            'adults' => 2,
+            'children' => 0,
+            'status' => Booking::STATUS_CONFIRMED,
+            'payment_status' => Booking::PAYMENT_DP_PAID,
+            'payment_scheme' => Booking::SCHEME_DP,
+            'subtotal' => 600000,
+            'addon_total' => 0,
+            'discount_amount' => 0,
+            'tax_amount' => 60000,
+            'total_amount' => 660000,
+            'dp_amount' => 330000,
+            'remaining_amount' => 330000,
+        ]);
+
+        $missed->details()->create([
+            'room_type_id' => $this->roomType->id,
+            'quantity' => 1,
+            'room_id' => $this->room101->id,
+            'price_per_night' => [['date' => now()->subDay()->toDateString(), 'type' => 'weekday', 'price' => 300000]],
+        ]);
+
+        $this->actingAs($this->receptionist)
+            ->post(route('staff.front-desk.no-show', $missed->booking_code))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $missed->refresh();
+        $this->assertSame(Booking::STATUS_NO_SHOW, $missed->status);
+        $this->assertEquals(0, (float) $missed->remaining_amount);
+        $this->assertSame(Booking::PAYMENT_DP_PAID, $missed->payment_status);
+        $this->assertSame(Room::STATUS_AVAILABLE, $this->room101->fresh()->status);
+    }
 }

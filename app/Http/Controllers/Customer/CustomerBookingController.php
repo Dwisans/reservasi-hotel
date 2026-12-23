@@ -38,6 +38,7 @@ class CustomerBookingController extends Controller
         Booking::STATUS_CANCELLATION_REQUESTED,
         Booking::STATUS_CANCELLED,
         Booking::STATUS_EXPIRED,
+        Booking::STATUS_NO_SHOW,
     ];
 
     /** GET /my/bookings */

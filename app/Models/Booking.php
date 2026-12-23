@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class Booking extends Model
 {
-    // Status booking: 8 nilai (§6.1 + cancellation_requested).
+    // Status booking: 9 nilai (§6.1 + cancellation_requested + no_show).
     public const STATUS_PENDING_PAYMENT = 'pending_payment';
     public const STATUS_WAITING_VERIFICATION = 'waiting_verification';
     public const STATUS_CONFIRMED = 'confirmed';
@@ -22,6 +22,7 @@ class Booking extends Model
     public const STATUS_CANCELLATION_REQUESTED = 'cancellation_requested';
     public const STATUS_CANCELLED = 'cancelled';
     public const STATUS_EXPIRED = 'expired';
+    public const STATUS_NO_SHOW = 'no_show';
 
     // Status pembayaran: 6 nilai, termasuk waiting_verification (D-01, §6.2).
     public const PAYMENT_UNPAID = 'unpaid';

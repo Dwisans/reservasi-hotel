@@ -972,6 +972,92 @@ class BookingService
     }
 
     /**
+     * Menandai booking confirmed yang tidak hadir (No-Show).
+     * Sesuai praktik hotel: kamar fisik TIDAK diubah ke dirty (tetap bersih/available),
+     * pembayaran yang sudah masuk hangus (tidak di-refund), dan kuota sisa malam dilepas.
+     */
+    public function markNoShow(Booking $booking, ?int $staffId = null, ?string $notes = null): Booking
+    {
+        return DB::transaction(function () use ($booking, $staffId, $notes) {
+            $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+            if ($booking->status !== Booking::STATUS_CONFIRMED) {
+                throw new InvalidArgumentException('Hanya booking berstatus terkonfirmasi yang dapat ditandai No-Show.');
+            }
+
+            if ($booking->check_in_date->copy()->startOfDay()->gte(now()->startOfDay())) {
+                throw new InvalidArgumentException('Booking baru dapat ditandai No-Show setelah melewati tanggal check-in.');
+            }
+
+            $oldStatus = $booking->status;
+
+            $booking->update([
+                'status' => Booking::STATUS_NO_SHOW,
+                'remaining_amount' => 0,
+                'expires_at' => null,
+            ]);
+
+            $booking->payments()
+                ->where('status', Payment::STATUS_PENDING)
+                ->update([
+                    'status' => Payment::STATUS_FAILED,
+                    'notes' => 'Ditutup karena tamu tidak hadir (No-Show).',
+                ]);
+
+            $this->logStatus(
+                $booking,
+                $oldStatus,
+                Booking::STATUS_NO_SHOW,
+                $staffId,
+                $notes ?: 'Tamu tidak hadir (No-Show). Kamar tetap tersedia dan pembayaran yang masuk hangus sesuai kebijakan.'
+            );
+
+            return $booking->fresh(['statusLogs']);
+        });
+    }
+
+    /**
+     * Otomatis menutup booking confirmed yang tidak pernah check-in hingga melewati
+     * batas waktu check-out (tanggal check-out sudah lewat, atau hari check-out
+     * sudah melewati jam check-out standar).
+     */
+    public function markOverdueNoShows(): int
+    {
+        $now = now();
+        $today = $now->toDateString();
+        $standardCheckOut = (string) config('booking.check_out_time', '12:00');
+        $passedTodayCheckOut = $now->format('H:i') >= $standardCheckOut;
+
+        $overdue = Booking::query()
+            ->where('status', Booking::STATUS_CONFIRMED)
+            ->where(function ($query) use ($today, $passedTodayCheckOut) {
+                $query->whereDate('check_out_date', '<', $today);
+
+                if ($passedTodayCheckOut) {
+                    $query->orWhereDate('check_out_date', '=', $today);
+                }
+            })
+            ->get();
+
+        $count = 0;
+
+        foreach ($overdue as $booking) {
+            try {
+                $this->markNoShow(
+                    $booking,
+                    null,
+                    'Otomatis ditandai No-Show: tamu tidak melakukan check-in hingga melewati batas waktu check-out ('.$standardCheckOut.' WIB).'
+                );
+                $count++;
+            } catch (InvalidArgumentException) {
+                // Lewati bila status berubah di transaksi lain.
+            }
+        }
+
+        return $count;
+    }
+
+    /**
      * Timeline status booking; `changed_by` null berarti sistem.
      */
     public function logStatus(
