@@ -262,6 +262,14 @@
         main > section.pt-100 {
             padding-top: 148px !important;
         }
+        /* Override aturan marquee style.css yang menimpa .d-flex global dengan white-space: nowrap */
+        .d-flex {
+            white-space: normal;
+        }
+        .de-marquee-list,
+        .de-marquee-list.d-flex {
+            white-space: nowrap;
+        }
     </style>
     @stack('styles')
 </head>

@@ -223,11 +223,11 @@
         </section>
 
         {{-- Fasilitas Umum Hotel (Indoor & Outdoor) --}}
-        <section id="fasilitas" class="bg-color-op-2 relative text-light">
+        <section id="fasilitas" class="bg-color-op-2 relative">
             <div class="gradient-edge-top color op-8 h-100"></div>
             <div class="container relative z-2">
                 <div class="row g-4 mb-4 justify-content-center">
-                    <div class="col-lg-8 text-center">
+                    <div class="col-lg-8 text-center text-light">
                         <div class="uptitle wow fadeInUp">Fasilitas Umum</div>
                         <h2 class="split" data-wow-delay=".2s">Ruang Indoor &amp; Outdoor untuk Kenyamanan Tamu</h2>
                         <p class="mb-0 op-9">Nikmati fasilitas publik terawat di The Manuk, mulai dari kafe, lounge,
@@ -247,10 +247,10 @@
                                         {{ $facility['badge'] }}
                                     </span>
                                 </div>
-                                <div class="p-4 flex-grow-1">
+                                <div class="p-4 flex-grow-1" style="min-width: 0;">
                                     <div class="d-flex align-items-center gap-2 mb-2">
-                                        <span class="id-color fs-18"><i class="{{ $facility['icon'] }}"></i></span>
-                                        <h5 class="fw-bold mb-0">{{ $facility['title'] }}</h5>
+                                        <span class="id-color fs-18 flex-shrink-0"><i class="{{ $facility['icon'] }}"></i></span>
+                                        <h5 class="fw-bold text-dark mb-0">{{ $facility['title'] }}</h5>
                                     </div>
                                     <p class="text-muted fs-14 mb-0">{{ $facility['desc'] }}</p>
                                 </div>
