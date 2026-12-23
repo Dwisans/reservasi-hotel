@@ -25,13 +25,15 @@
                     <p class="mb-0">Ringkasan nota arus uang, keuntungan bersih, serta kamar dan layanan tambahan terlaris.</p>
                 </div>
                 <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('admin.reports.export.excel', $exportQuery) }}" class="btn btn-success btn-sm">
-                        <span class="feather-icon me-1"><i data-feather="download" style="width:14px;height:14px;"></i></span>
-                        Ekspor Excel
+                    <a href="{{ route('admin.reports.export.excel', $exportQuery) }}"
+                        class="btn btn-outline-light text-dark btn-sm d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-file-earmark-spreadsheet text-primary"></i>
+                        <span>Ekspor Excel (.xlsx)</span>
                     </a>
-                    <a href="{{ route('admin.reports.export.pdf', $exportQuery) }}" class="btn btn-danger btn-sm">
-                        <span class="feather-icon me-1"><i data-feather="file-text" style="width:14px;height:14px;"></i></span>
-                        Ekspor PDF
+                    <a href="{{ route('admin.reports.export.pdf', $exportQuery) }}"
+                        class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-file-earmark-pdf"></i>
+                        <span>Ekspor PDF (.pdf)</span>
                     </a>
                 </div>
             </div>

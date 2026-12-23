@@ -859,12 +859,16 @@ class BookingService
                 $occupiedNumbers[] = $targetRoom->room_number;
             }
 
+            $checkInTimeNote = filled($identity['check_in_time'] ?? null)
+                ? ' pukul '.trim((string) $identity['check_in_time']).' WIB'
+                : '';
+
             $this->logStatus(
                 $booking,
                 $oldStatus,
                 Booking::STATUS_CHECKED_IN,
                 $staffId,
-                'Check-in ke kamar '.implode(', ', $occupiedNumbers).$settledNote
+                'Check-in'.$checkInTimeNote.' ke kamar '.implode(', ', $occupiedNumbers).$settledNote
             );
 
             return $booking->fresh(['details.room', 'statusLogs']);
@@ -881,9 +885,10 @@ class BookingService
         Booking $booking,
         array $extraCharges = [],
         string $paymentMethod = Payment::METHOD_CASH,
-        ?int $byUserId = null
+        ?int $byUserId = null,
+        ?string $checkOutTime = null
     ): Booking {
-        return DB::transaction(function () use ($booking, $extraCharges, $paymentMethod, $byUserId) {
+        return DB::transaction(function () use ($booking, $extraCharges, $paymentMethod, $byUserId, $checkOutTime) {
             $booking = Booking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if ($booking->status !== Booking::STATUS_CHECKED_IN) {
@@ -950,12 +955,16 @@ class BookingService
                 'expires_at' => null,
             ]);
 
+            $timeNote = filled($checkOutTime) ? ' pukul '.trim((string) $checkOutTime).' WIB' : '';
+
             $this->logStatus(
                 $booking,
                 $oldStatus,
                 Booking::STATUS_CHECKED_OUT,
                 $staffId,
-                $extraTotal > 0 ? 'Check-out dengan biaya tambahan.' : 'Check-out.'
+                $extraTotal > 0
+                    ? 'Check-out'.$timeNote.' dengan biaya tambahan.'
+                    : 'Check-out'.$timeNote.'.'
             );
 
             return $booking->fresh(['details.room', 'extraCharges', 'payments', 'statusLogs']);

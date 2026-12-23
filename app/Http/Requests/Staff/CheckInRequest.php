@@ -17,6 +17,7 @@ class CheckInRequest extends FormRequest
     {
         return [
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
+            'check_in_time' => ['nullable', 'date_format:H:i'],
             'identity_type' => ['nullable', 'in:ktp,passport'],
             'identity_number' => ['nullable', 'string', 'max:50'],
             'settle_remaining' => ['nullable', 'boolean'],

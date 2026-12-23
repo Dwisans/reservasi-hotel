@@ -16,6 +16,12 @@ return [
     // Reschedule paling lambat H-3 (PRD.md §2.3.5).
     'reschedule_min_hours' => (int) env('RESCHEDULE_MIN_HOURS', 72),
 
+    // Jam operasional standar & denda keterlambatan check-out per jam.
+    'check_in_time' => (string) env('BOOKING_CHECK_IN_TIME', '14:00'),
+    'check_out_time' => (string) env('BOOKING_CHECK_OUT_TIME', '12:00'),
+    'late_checkout_grace_minutes' => (int) env('BOOKING_LATE_CHECKOUT_GRACE_MINUTES', 30),
+    'late_checkout_fee_per_hour' => (float) env('BOOKING_LATE_CHECKOUT_FEE_PER_HOUR', 50000),
+
     // Payment gateway (PRD-Backend §6.1, §6.3). Kosong = gateway dinonaktifkan.
     'gateway' => env('PAYMENT_GATEWAY', 'midtrans'),
     'midtrans_server_key' => env('MIDTRANS_SERVER_KEY'),

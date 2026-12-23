@@ -8,7 +8,11 @@
             <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
                 <div>
                     <h1 class="pg-title">Front Desk</h1>
-                    <p class="mb-0">{{ $date->translatedFormat('l, d F Y') }} · Check-in 14.00 · Check-out 12.00 WIB</p>
+                    <p class="mb-0">
+                        {{ $date->translatedFormat('l, d F Y') }} ·
+                        Check-in {{ str_replace(':', '.', $checkInStandardTime ?? '14:00') }} ·
+                        Check-out {{ str_replace(':', '.', $checkOutStandardTime ?? '12:00') }} WIB
+                    </p>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <a href="{{ route('staff.tape-chart') }}" class="btn btn-outline-light text-dark btn-sm">
@@ -405,6 +409,14 @@
                                 </select>
                             @endif
                         </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="citime{{ $booking->id }}">Jam check-in aktual (WIB)</label>
+                            <input type="time" class="form-control" id="citime{{ $booking->id }}" name="check_in_time"
+                                value="{{ now()->format('H:i') }}">
+                            <div class="form-text fs-8">
+                                Standar check-in {{ $checkInStandardTime ?? '14:00' }} WIB — dapat disesuaikan untuk early/late check-in.
+                            </div>
+                        </div>
                         <div class="row g-3">
                             <div class="col-4">
                                 <label class="form-label" for="itype{{ $booking->id }}">Identitas</label>
@@ -457,11 +469,20 @@
         @php
             $detail = $booking->details->first();
             $remaining = (float) $booking->remaining_amount;
+            $roomCount = max(1, (int) $booking->details->sum('quantity'));
         @endphp
         <div class="modal fade" id="checkout{{ $booking->id }}" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered">
                 <form class="modal-content checkout-form" action="{{ route('staff.front-desk.check-out', $booking->booking_code) }}"
-                    method="POST" data-remaining="{{ $remaining }}" data-guest-name="{{ $booking->customer_name }}">
+                    method="POST"
+                    data-remaining="{{ $remaining }}"
+                    data-guest-name="{{ $booking->customer_name }}"
+                    data-checkout-date="{{ $booking->check_out_date->toDateString() }}"
+                    data-today-date="{{ now()->toDateString() }}"
+                    data-standard-time="{{ $checkOutStandardTime ?? '12:00' }}"
+                    data-grace-minutes="{{ (int) ($lateGraceMinutes ?? 30) }}"
+                    data-fee-per-hour="{{ (float) ($lateFeePerHour ?? 50000) }}"
+                    data-room-count="{{ $roomCount }}">
                     @csrf
                     <div class="modal-header">
                         <div>
@@ -502,6 +523,27 @@
                                 @endforeach
                             </div>
                         @endif
+
+                        <div class="border rounded p-3 bg-light mb-3">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-5">
+                                    <label class="form-label fs-7 fw-medium mb-1" for="cotime{{ $booking->id }}">Jam check-out aktual (WIB)</label>
+                                    <input type="time" class="form-control form-control-sm" id="cotime{{ $booking->id }}"
+                                        name="check_out_time" value="{{ now()->format('H:i') }}" data-checkout-time>
+                                </div>
+                                <div class="col-md-7 fs-8 text-muted">
+                                    <div>
+                                        Batas check-out standar: <strong class="text-dark">{{ $booking->check_out_date->translatedFormat('d M Y') }} pukul {{ $checkOutStandardTime ?? '12:00' }} WIB</strong>
+                                        (toleransi {{ (int) ($lateGraceMinutes ?? 30) }} menit).
+                                    </div>
+                                    <div>
+                                        Denda keterlambatan: <strong class="text-dark">Rp {{ number_format((float) ($lateFeePerHour ?? 50000), 0, ',', '.') }}/jam</strong>
+                                        (otomatis dihitung dan dapat disesuaikan/dihapus resepsionis).
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-2 fs-8 d-none" data-late-banner></div>
+                        </div>
 
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <h6 class="mb-0">Tagihan Tambahan</h6>
@@ -546,28 +588,98 @@
         document.querySelectorAll('.checkout-form').forEach(function (form) {
             var rows = form.querySelector('[data-extra-rows]');
             var remaining = parseFloat(form.dataset.remaining) || 0;
+            var timeInput = form.querySelector('[data-checkout-time]');
+            var lateBanner = form.querySelector('[data-late-banner]');
+            var checkoutDate = form.dataset.checkoutDate || '';
+            var todayDate = form.dataset.todayDate || '';
+            var standardTime = form.dataset.standardTime || '12:00';
+            var graceMinutes = parseInt(form.dataset.graceMinutes || '30', 10);
+            var feePerHour = parseFloat(form.dataset.feePerHour || '50000') || 50000;
+            var roomCount = Math.max(1, parseInt(form.dataset.roomCount || '1', 10));
 
             function money(value) {
                 return 'Rp ' + Math.round(value).toLocaleString('id-ID');
             }
 
+            function reindexRows() {
+                Array.prototype.forEach.call(rows.children, function (tr, idx) {
+                    var desc = tr.querySelector('input[type="text"]');
+                    var amt = tr.querySelector('input[type="number"]');
+                    if (desc) desc.name = 'extra_charges[' + idx + '][description]';
+                    if (amt) amt.name = 'extra_charges[' + idx + '][amount]';
+                });
+            }
+
             function recalc() {
                 var extra = 0;
-                rows.querySelectorAll('input[name$="[amount]"]').forEach(function (input) {
+                rows.querySelectorAll('input[type="number"]').forEach(function (input) {
                     extra += parseFloat(input.value) || 0;
                 });
                 form.querySelector('[data-extra-total]').textContent = money(extra);
                 form.querySelector('[data-grand-total]').textContent = money(remaining + extra);
             }
 
-            form.querySelector('[data-add-extra]').addEventListener('click', function () {
-                var index = rows.children.length;
+            function createRow(description, amount, isLateRow) {
                 var tr = document.createElement('tr');
+                if (isLateRow) tr.dataset.lateRow = '1';
                 tr.innerHTML =
-                    '<td><input type="text" class="form-control form-control-sm" name="extra_charges[' + index + '][description]" maxlength="150" placeholder="mis. Minibar"></td>' +
-                    '<td><input type="number" class="form-control form-control-sm" name="extra_charges[' + index + '][amount]" min="0" step="1000" placeholder="0"></td>' +
-                    '<td><button type="button" class="btn btn-sm btn-icon btn-flush-dark" data-remove>&times;</button></td>';
+                    '<td><input type="text" class="form-control form-control-sm" maxlength="150" placeholder="mis. Minibar"></td>' +
+                    '<td><input type="number" class="form-control form-control-sm" min="0" step="1000" placeholder="0"></td>' +
+                    '<td><button type="button" class="btn btn-sm btn-icon btn-flush-dark" data-remove title="Hapus">&times;</button></td>';
+                tr.querySelector('input[type="text"]').value = description || '';
+                tr.querySelector('input[type="number"]').value = amount > 0 ? Math.round(amount) : '';
+                return tr;
+            }
+
+            function evaluateLateCheckOut() {
+                if (!timeInput || !checkoutDate || !todayDate) return;
+                var actualTime = timeInput.value || standardTime;
+                var deadline = new Date(checkoutDate + 'T' + standardTime + ':00');
+                var actual = new Date(todayDate + 'T' + actualTime + ':00');
+
+                if (isNaN(deadline.getTime()) || isNaN(actual.getTime())) return;
+
+                var diffMinutes = Math.round((actual.getTime() - deadline.getTime()) / 60000);
+                var existingLateRow = rows.querySelector('tr[data-late-row="1"]');
+
+                if (diffMinutes > graceMinutes) {
+                    var lateHours = Math.ceil(diffMinutes / 60);
+                    var lateFee = lateHours * feePerHour * roomCount;
+                    var desc = roomCount > 1
+                        ? 'Denda Late Check-out (' + lateHours + ' jam × ' + roomCount + ' kamar)'
+                        : 'Denda Late Check-out (' + lateHours + ' jam)';
+
+                    if (existingLateRow) {
+                        existingLateRow.querySelector('input[type="text"]').value = desc;
+                        existingLateRow.querySelector('input[type="number"]').value = Math.round(lateFee);
+                    } else {
+                        var lateTr = createRow(desc, lateFee, true);
+                        rows.prepend(lateTr);
+                    }
+                    reindexRows();
+                    recalc();
+
+                    if (lateBanner) {
+                        lateBanner.className = 'mt-2 fs-8 text-warning fw-medium';
+                        lateBanner.textContent = 'Terlambat ' + lateHours + ' jam dari batas ' + standardTime + ' WIB — saran denda ' + money(lateFee) + ' ditambahkan (dapat diubah atau dihapus sebelum konfirmasi).';
+                    }
+                } else {
+                    if (existingLateRow) {
+                        existingLateRow.remove();
+                        reindexRows();
+                        recalc();
+                    }
+                    if (lateBanner) {
+                        lateBanner.className = 'mt-2 fs-8 text-success';
+                        lateBanner.textContent = 'Dalam batas waktu check-out normal (tanpa denda keterlambatan).';
+                    }
+                }
+            }
+
+            form.querySelector('[data-add-extra]').addEventListener('click', function () {
+                var tr = createRow('', 0, false);
                 rows.appendChild(tr);
+                reindexRows();
                 tr.querySelector('input').focus();
             });
 
@@ -575,10 +687,17 @@
                 var button = event.target.closest('[data-remove]');
                 if (button) {
                     button.closest('tr').remove();
+                    reindexRows();
                     recalc();
                 }
             });
             rows.addEventListener('input', recalc);
+
+            if (timeInput) {
+                timeInput.addEventListener('change', evaluateLateCheckOut);
+                timeInput.addEventListener('input', evaluateLateCheckOut);
+                evaluateLateCheckOut();
+            }
 
             form.addEventListener('submit', function (event) {
                 if (form.dataset.confirmed === '1' || typeof Swal === 'undefined') {

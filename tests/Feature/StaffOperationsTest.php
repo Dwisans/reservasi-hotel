@@ -608,4 +608,97 @@ class StaffOperationsTest extends TestCase
         $this->assertSame(Room::STATUS_OCCUPIED, $this->room101->fresh()->status);
         $this->assertSame(Room::STATUS_OCCUPIED, $room102->fresh()->status);
     }
+
+    public function test_detail_transaksi_menampilkan_rincian_pesanan(): void
+    {
+        $booking = $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->addDays(2)->toDateString(),
+            'check_out_date' => now()->addDays(4)->toDateString(),
+            'rooms' => 1,
+            'room_ids' => [$this->room101->id],
+            'adults' => 2,
+            'customer_name' => 'Tamu Detail Transaksi',
+            'customer_email' => 'detail@uji.test',
+            'customer_phone' => '081200000099',
+            'payment_scheme' => Booking::SCHEME_FULL,
+        ]);
+
+        Payment::create([
+            'booking_id' => $booking->id,
+            'payment_type' => Payment::TYPE_MANUAL,
+            'payment_method' => Payment::METHOD_CASH,
+            'amount' => $booking->total_amount,
+            'status' => Payment::STATUS_SUCCESS,
+            'verified_by' => $this->receptionist->id,
+            'verified_at' => now(),
+        ]);
+
+        $this->actingAs($this->receptionist)
+            ->get(route('staff.payments.index'))
+            ->assertOk()
+            ->assertSee('Detail Pesanan')
+            ->assertSee($this->roomType->name)
+            ->assertSee('Kamar 101')
+            ->assertSee('Total Tagihan Booking');
+    }
+
+    public function test_checkin_dan_checkout_mencatat_jam_aktual_dan_denda_late_checkout(): void
+    {
+        $booking = $this->bookings->createBooking([
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->toDateString(),
+            'check_out_date' => now()->addDay()->toDateString(),
+            'rooms' => 1,
+            'room_ids' => [$this->room101->id],
+            'customer_name' => 'Tamu Late Checkout',
+            'customer_email' => 'late@uji.test',
+            'customer_phone' => '081200000088',
+            'payment_scheme' => Booking::SCHEME_FULL,
+        ]);
+        $booking->update([
+            'status' => Booking::STATUS_CONFIRMED,
+            'payment_status' => Booking::PAYMENT_PAID,
+            'remaining_amount' => 0,
+        ]);
+
+        $this->actingAs($this->receptionist)
+            ->post(route('staff.front-desk.check-in', $booking->booking_code), [
+                'room_id' => $this->room101->id,
+                'check_in_time' => '13:15',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('booking_status_logs', [
+            'booking_id' => $booking->id,
+            'new_status' => Booking::STATUS_CHECKED_IN,
+            'notes' => 'Check-in pukul 13:15 WIB ke kamar 101',
+        ]);
+
+        $originalTotal = (float) $booking->fresh()->total_amount;
+
+        $this->actingAs($this->receptionist)
+            ->post(route('staff.front-desk.check-out', $booking->booking_code), [
+                'check_out_time' => '14:30',
+                'payment_method' => Payment::METHOD_CASH,
+                'extra_charges' => [
+                    ['description' => 'Denda Late Check-out (3 jam)', 'amount' => 150000],
+                ],
+            ])
+            ->assertRedirect();
+
+        $booking->refresh();
+        $this->assertSame(Booking::STATUS_CHECKED_OUT, $booking->status);
+        $this->assertEquals($originalTotal + 150000, (float) $booking->total_amount);
+        $this->assertDatabaseHas('extra_charges', [
+            'booking_id' => $booking->id,
+            'description' => 'Denda Late Check-out (3 jam)',
+            'amount' => 150000,
+        ]);
+        $this->assertDatabaseHas('booking_status_logs', [
+            'booking_id' => $booking->id,
+            'new_status' => Booking::STATUS_CHECKED_OUT,
+            'notes' => 'Check-out pukul 14:30 WIB dengan biaya tambahan.',
+        ]);
+    }
 }

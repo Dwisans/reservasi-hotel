@@ -16,6 +16,7 @@ class CheckOutRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'check_out_time' => ['nullable', 'date_format:H:i'],
             'payment_method' => ['required', 'in:va,qris,ewallet,transfer,cash,edc'],
             'extra_charges' => ['nullable', 'array'],
             'extra_charges.*.description' => ['nullable', 'string', 'max:150'],

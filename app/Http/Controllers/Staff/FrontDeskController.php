@@ -76,6 +76,10 @@ class FrontDeskController extends Controller
             'maintenanceRooms' => $maintenanceRooms,
             'tab' => $tab,
             'date' => $date,
+            'checkInStandardTime' => (string) config('booking.check_in_time', '14:00'),
+            'checkOutStandardTime' => (string) config('booking.check_out_time', '12:00'),
+            'lateGraceMinutes' => (int) config('booking.late_checkout_grace_minutes', 30),
+            'lateFeePerHour' => (float) config('booking.late_checkout_fee_per_hour', 50000),
         ]);
     }
 
@@ -86,6 +90,7 @@ class FrontDeskController extends Controller
 
         try {
             $this->bookings->checkIn($booking, $room, $request->only([
+                'check_in_time',
                 'identity_type',
                 'identity_number',
                 'settle_remaining',
@@ -95,7 +100,9 @@ class FrontDeskController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', 'Check-in '.$booking->customer_name.' ke kamar '.$room->room_number.' berhasil.');
+        $timeLabel = filled($request->input('check_in_time')) ? ' pukul '.$request->input('check_in_time').' WIB' : '';
+
+        return back()->with('success', 'Check-in '.$booking->customer_name.' ke kamar '.$room->room_number.$timeLabel.' berhasil.');
     }
 
     public function checkOut(CheckOutRequest $request, string $code): RedirectResponse
@@ -108,11 +115,19 @@ class FrontDeskController extends Controller
             ->all();
 
         try {
-            $this->bookings->checkOut($booking, $extras, (string) $request->input('payment_method'));
+            $this->bookings->checkOut(
+                $booking,
+                $extras,
+                (string) $request->input('payment_method'),
+                null,
+                $request->filled('check_out_time') ? (string) $request->input('check_out_time') : null
+            );
         } catch (InvalidArgumentException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', 'Check-out '.$booking->customer_name.' berhasil. Kamar ditandai dirty.');
+        $timeLabel = filled($request->input('check_out_time')) ? ' (pukul '.$request->input('check_out_time').' WIB)' : '';
+
+        return back()->with('success', 'Check-out '.$booking->customer_name.$timeLabel.' berhasil. Kamar ditandai dirty.');
     }
 }

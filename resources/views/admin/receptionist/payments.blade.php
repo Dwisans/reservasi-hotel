@@ -191,6 +191,125 @@
                             </div>
                         </div>
 
+                        @if ($booking)
+                            @php
+                                $firstDetail = $booking->details->first();
+                                $roomTypeName = $firstDetail?->roomType?->name ?? '-';
+                                $roomCount = max(1, (int) $booking->details->sum('quantity'));
+                                $roomNumbers = $booking->details->map(fn ($d) => $d->room?->room_number)->filter()->values();
+                                $extraChargesTotal = (float) $booking->extraCharges->sum('amount');
+                            @endphp
+                            <div class="border rounded p-3 mb-3">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom">
+                                    <div class="fw-bold text-dark fs-7">Detail Pesanan</div>
+                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                        <x-status-badge :status="$booking->status" />
+                                        <span class="badge badge-soft-secondary">
+                                            {{ $booking->payment_scheme === 'dp_50' ? 'DP 50%' : 'Bayar Lunas' }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 fs-7 mb-3">
+                                    <div class="col-md-6">
+                                        <div class="fs-8 text-muted">Tipe &amp; Unit Kamar</div>
+                                        <div class="fw-medium text-dark">
+                                            {{ $roomTypeName }} ({{ $roomCount }} kamar)
+                                            @if ($roomNumbers->isNotEmpty())
+                                                <span class="badge badge-soft-primary ms-1">Kamar {{ $roomNumbers->implode(', ') }}</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="fs-8 text-muted">Jadwal Menginap</div>
+                                        <div class="fw-medium text-dark">
+                                            {{ $booking->check_in_date?->translatedFormat('d M Y') ?? '-' }}
+                                            &ndash;
+                                            {{ $booking->check_out_date?->translatedFormat('d M Y') ?? '-' }}
+                                            <span class="text-muted fw-normal">({{ $booking->total_nights }} malam)</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="fs-8 text-muted">Pemesan &amp; Kontak</div>
+                                        <div class="fw-medium text-dark">{{ $booking->customer_name }}</div>
+                                        <div class="fs-8 text-muted">
+                                            {{ $booking->customer_email ?: '-' }} &middot; {{ $booking->customer_phone ?: '-' }}
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="fs-8 text-muted">Jumlah Tamu</div>
+                                        <div class="fw-medium text-dark">
+                                            {{ $booking->adults }} dewasa{{ (int) $booking->children > 0 ? ', ' . $booking->children . ' anak' : '' }}
+                                        </div>
+                                        @if (filled($booking->notes))
+                                            <div class="fs-8 text-muted mt-1">Catatan tamu: {{ $booking->notes }}</div>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                @if ($booking->addons->isNotEmpty())
+                                    <div class="border-top pt-2 mb-2 fs-7">
+                                        <div class="fs-8 text-muted mb-1">Layanan Tambahan (Add-on)</div>
+                                        @foreach ($booking->addons as $ba)
+                                            <div class="d-flex justify-content-between">
+                                                <span>{{ $ba->addon?->name ?? 'Layanan' }} &times; {{ $ba->quantity }}</span>
+                                                <span class="fw-medium">Rp {{ number_format((float) $ba->subtotal, 0, ',', '.') }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                @if ($booking->extraCharges->isNotEmpty())
+                                    <div class="border-top pt-2 mb-2 fs-7">
+                                        <div class="fs-8 text-muted mb-1">Biaya Tambahan (Check-out / Extra Charge)</div>
+                                        @foreach ($booking->extraCharges as $charge)
+                                            <div class="d-flex justify-content-between">
+                                                <span>{{ $charge->description }}</span>
+                                                <span class="fw-medium">Rp {{ number_format((float) $charge->amount, 0, ',', '.') }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                <div class="border-top pt-2 fs-7">
+                                    <div class="d-flex justify-content-between text-muted">
+                                        <span>Subtotal kamar</span>
+                                        <span>Rp {{ number_format((float) $booking->subtotal, 0, ',', '.') }}</span>
+                                    </div>
+                                    @if ((float) $booking->addon_total > 0)
+                                        <div class="d-flex justify-content-between text-muted">
+                                            <span>Layanan tambahan</span>
+                                            <span>Rp {{ number_format((float) $booking->addon_total, 0, ',', '.') }}</span>
+                                        </div>
+                                    @endif
+                                    @if ((float) $booking->discount_amount > 0)
+                                        <div class="d-flex justify-content-between text-success">
+                                            <span>Diskon voucher</span>
+                                            <span>&minus; Rp {{ number_format((float) $booking->discount_amount, 0, ',', '.') }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="d-flex justify-content-between text-muted">
+                                        <span>Pajak &amp; layanan</span>
+                                        <span>Rp {{ number_format((float) $booking->tax_amount, 0, ',', '.') }}</span>
+                                    </div>
+                                    @if ($extraChargesTotal > 0)
+                                        <div class="d-flex justify-content-between text-muted">
+                                            <span>Biaya tambahan check-out</span>
+                                            <span>Rp {{ number_format($extraChargesTotal, 0, ',', '.') }}</span>
+                                        </div>
+                                    @endif
+                                    <div class="d-flex justify-content-between fw-bold text-dark border-top mt-2 pt-2">
+                                        <span>Total Tagihan Booking</span>
+                                        <span>Rp {{ number_format((float) $booking->total_amount, 0, ',', '.') }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between fs-8 mt-1 {{ (float) $booking->remaining_amount > 0 ? 'text-danger fw-medium' : 'text-success fw-medium' }}">
+                                        <span>Sisa tagihan</span>
+                                        <span>{{ (float) $booking->remaining_amount > 0 ? 'Rp ' . number_format((float) $booking->remaining_amount, 0, ',', '.') : 'Lunas (Rp 0)' }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+
                         @if ($booking?->reschedules?->isNotEmpty())
                             @php
                                 $lastReschedule = $booking->reschedules->sortByDesc('id')->first();
