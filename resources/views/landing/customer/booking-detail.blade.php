@@ -12,7 +12,7 @@
             ? ($roomType->images->firstWhere('is_primary', true) ?? $roomType->images->first())
             : null;
         $thumbUrl = $primaryImg
-            ? asset('storage/' . $primaryImg->image_path)
+            ? $primaryImg->url()
             : asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
     @endphp
 

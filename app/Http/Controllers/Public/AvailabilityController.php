@@ -16,7 +16,7 @@ class AvailabilityController extends Controller
     {
         $data = $request->validate([
             'room_type_id' => ['required', 'integer', 'exists:room_types,id'],
-            'check_in_date' => ['required', 'date_format:Y-m-d'],
+            'check_in_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out_date' => ['required', 'date_format:Y-m-d', 'after:check_in_date'],
             'exclude_booking_id' => ['nullable', 'integer', 'exists:bookings,id'],
             'include_rooms' => ['nullable', 'boolean'],

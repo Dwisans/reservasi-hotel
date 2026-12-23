@@ -29,7 +29,7 @@ class PriceQuoteController extends Controller
     {
         $data = $request->validate([
             'room_type_id' => ['required', 'integer', 'exists:room_types,id'],
-            'check_in_date' => ['required', 'date_format:Y-m-d'],
+            'check_in_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out_date' => ['required', 'date_format:Y-m-d', 'after:check_in_date'],
             'rooms' => ['nullable', 'integer', 'min:1', 'max:5'],
             'adults' => ['nullable', 'integer', 'min:1', 'max:20'],

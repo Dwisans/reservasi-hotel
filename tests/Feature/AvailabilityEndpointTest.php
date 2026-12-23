@@ -29,10 +29,13 @@ class AvailabilityEndpointTest extends TestCase
             ]);
         }
 
+        $checkIn = now()->addDays(3)->toDateString();
+        $checkOut = now()->addDays(5)->toDateString();
+
         $this->getJson('/api/availability?'.http_build_query([
             'room_type_id' => $roomType->id,
-            'check_in_date' => '2026-12-10',
-            'check_out_date' => '2026-12-12',
+            'check_in_date' => $checkIn,
+            'check_out_date' => $checkOut,
         ]))
             ->assertOk()
             ->assertExactJson([
@@ -44,8 +47,31 @@ class AvailabilityEndpointTest extends TestCase
 
     public function test_tanggal_tidak_valid_ditolak(): void
     {
-        $this->getJson('/api/availability?room_type_id=1&check_in_date=2026-12-10&check_out_date=2026-12-10')
+        $date = now()->addDays(3)->toDateString();
+
+        $this->getJson('/api/availability?'.http_build_query([
+            'room_type_id' => 1,
+            'check_in_date' => $date,
+            'check_out_date' => $date,
+        ]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('check_out_date');
+    }
+
+    public function test_tanggal_lampau_ditolak(): void
+    {
+        $roomType = RoomType::create([
+            'name' => 'Standard', 'slug' => 'standard',
+            'base_price' => 300000, 'weekend_price' => 400000,
+            'capacity' => 2, 'size' => 20, 'bed_type' => 'Twin', 'is_active' => true,
+        ]);
+
+        $this->getJson('/api/availability?'.http_build_query([
+            'room_type_id' => $roomType->id,
+            'check_in_date' => now()->subDays(3)->toDateString(),
+            'check_out_date' => now()->subDay()->toDateString(),
+        ]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('check_in_date');
     }
 }

@@ -19,7 +19,7 @@
         $slug = in_array($roomType->slug, $hotelFolders, true) ? $roomType->slug : 'deluxe-room';
         $primaryImg = $roomType->images->firstWhere('is_primary', true) ?? $roomType->images->first();
         $thumbUrl = $primaryImg
-            ? asset('storage/' . $primaryImg->image_path)
+            ? $primaryImg->url()
             : asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
     @endphp
 

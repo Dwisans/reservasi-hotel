@@ -68,7 +68,7 @@
                                 ? ($roomType->images->firstWhere('is_primary', true) ?? $roomType->images->first())
                                 : null;
                             $thumbUrl = $primaryImg
-                                ? asset('storage/' . $primaryImg->image_path)
+                                ? $primaryImg->url()
                                 : asset("landing/images/hotel/{$slug}/kamar-1-utama.webp");
                         @endphp
                         <div class="bg-white rounded-1 p-3 p-md-4 shadow-soft mb-3">

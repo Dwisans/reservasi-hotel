@@ -124,10 +124,23 @@ class PriceQuoteTest extends TestCase
 
     public function test_quote_menolak_tanggal_tidak_valid(): void
     {
+        $date = now()->addDays(3)->toDateString();
+
         $this->getJson(route('api.price-quote', [
             'room_type_id' => $this->roomType->id,
-            'check_in_date' => '2026-12-10',
-            'check_out_date' => '2026-12-10',
-        ]))->assertStatus(422);
+            'check_in_date' => $date,
+            'check_out_date' => $date,
+        ]))->assertStatus(422)
+            ->assertJsonValidationErrors('check_out_date');
+    }
+
+    public function test_quote_menolak_tanggal_lampau(): void
+    {
+        $this->getJson(route('api.price-quote', [
+            'room_type_id' => $this->roomType->id,
+            'check_in_date' => now()->subDays(3)->toDateString(),
+            'check_out_date' => now()->subDay()->toDateString(),
+        ]))->assertStatus(422)
+            ->assertJsonValidationErrors('check_in_date');
     }
 }
